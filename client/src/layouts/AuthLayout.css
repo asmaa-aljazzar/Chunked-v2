@@ -1,0 +1,213 @@
+.chunked-auth {
+  --ink: #243b30;
+  --forest: #294638;
+  --cream: #f6f2e9;
+  --paper: #fffdf8;
+  --sage: #b8c4ae;
+  --line: #ded8ca;
+  --slide: 650ms cubic-bezier(0.65, 0, 0.35, 1);
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: var(--cream);
+  color: var(--ink);
+  color-scheme: light;
+  text-align: left;
+}
+
+#root:has(> .chunked-auth) {
+  width: 100%;
+  border: 0;
+}
+
+.chunked-auth__card {
+  position: relative;
+  width: min(100%, 58rem);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: 1.75rem;
+  background: var(--paper);
+  box-shadow: 0 1.5rem 4rem #243b301a;
+}
+
+.chunked-auth__forms {
+  display: grid;
+  align-items: center;
+  width: 50%;
+  min-height: 34rem;
+  padding: 2.5rem clamp(1.5rem, 4vw, 3rem);
+  transition: transform var(--slide);
+}
+
+[data-mode='login'] > .chunked-auth__forms {
+  transform: translateX(100%);
+}
+
+.chunked-auth__form {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  opacity: 1;
+  transition: opacity 220ms 210ms ease, visibility 0s;
+}
+
+.chunked-auth__form[aria-hidden='true'] {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms ease, visibility 0s 160ms;
+}
+
+.chunked-auth__panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 2rem;
+  border-radius: 0 5rem 5rem 0;
+  background: radial-gradient(ellipse at 12% 10%, #3a5947, transparent 70%), var(--forest);
+  color: var(--cream);
+  transition: transform var(--slide), border-radius var(--slide);
+}
+
+[data-mode='register'] > .chunked-auth__panel {
+  transform: translateX(100%);
+  border-radius: 5rem 0 0 5rem;
+}
+
+.chunked-auth__panel-content {
+  width: min(100%, 17rem);
+}
+
+.chunked-auth__brand {
+  display: block;
+  margin-bottom: 1rem;
+  color: var(--sage);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.chunked-auth__panel h1 {
+  margin: 0 0 1.5rem;
+  color: inherit;
+  font: 400 clamp(2.5rem, 5.5vw, 4.5rem)/0.98 Georgia, serif;
+  letter-spacing: -0.055em;
+}
+
+.chunked-auth__panel p {
+  margin-bottom: 0.65rem;
+  font-size: 0.9rem;
+}
+
+.chunked-auth__panel a {
+  display: inline-block;
+  padding: 0.55rem 1.3rem;
+  border: 1px solid var(--sage);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.chunked-auth__panel a:hover {
+  background: #fffdf81a;
+}
+
+.chunked-auth__fields {
+  width: min(100%, 21rem);
+  margin-inline: auto;
+  font-size: 0.875rem;
+}
+
+.chunked-auth__fields h2 {
+  color: var(--ink);
+  font: 400 2.25rem/1.05 Georgia, serif;
+}
+
+.chunked-auth__input {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--cream);
+}
+
+.chunked-auth__submit {
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  background: var(--forest);
+  color: var(--paper);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.chunked-auth__submit:hover {
+  background: var(--ink);
+}
+
+.chunked-auth :is(a, button, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (max-width: 43rem) {
+  .chunked-auth__card {
+    --panel-height: 12rem;
+    margin-inline: auto;
+    max-width: 30rem;
+    padding-top: var(--panel-height);
+  }
+
+  .chunked-auth__forms,
+  [data-mode='login'] > .chunked-auth__forms {
+    width: 100%;
+    min-height: 0;
+    padding: 1.5rem;
+    transform: none;
+  }
+
+  [data-mode='register'] > .chunked-auth__forms {
+    transform: translateY(calc(-1 * var(--panel-height)));
+  }
+
+  .chunked-auth__panel {
+    inset: 0 0 auto;
+    width: 100%;
+    height: var(--panel-height);
+    padding: 1rem;
+    border-radius: 0 0 2rem 2rem;
+    text-align: center;
+    transition-property: top, border-radius;
+  }
+
+  [data-mode='register'] > .chunked-auth__panel {
+    top: calc(100% - var(--panel-height));
+    transform: none;
+    border-radius: 2rem 2rem 0 0;
+  }
+
+  .chunked-auth__brand {
+    margin-bottom: 0.45rem;
+  }
+
+  .chunked-auth__panel h1 {
+    margin-bottom: 0.55rem;
+    font-size: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chunked-auth__forms,
+  .chunked-auth__form,
+  .chunked-auth__form[aria-hidden='true'],
+  .chunked-auth__panel {
+    transition: none;
+  }
+}

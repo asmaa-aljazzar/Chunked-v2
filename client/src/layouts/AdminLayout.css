@@ -1,0 +1,37 @@
+#root:has(> .chunked-admin) {
+  width: 100%;
+  border: 0;
+  text-align: left;
+}
+
+.chunked-admin {
+  --admin-canvas: #f6f2e9;
+  --admin-surface: #fffdf8;
+  --admin-text: #243b30;
+  --admin-muted: #526459;
+  --admin-line: #ded8ca;
+  --admin-sidebar: #294638;
+  --admin-sidebar-line: #466354;
+  --admin-sidebar-text: #fffdf8;
+  --admin-sidebar-muted: #d3dfd2;
+  --admin-active: #3c594a;
+  --admin-gold: #c5ab73;
+  color-scheme: light;
+}
+
+.chunked-admin[data-theme='dark'] {
+  --admin-canvas: #15251d;
+  --admin-surface: #1f3329;
+  --admin-text: #f6f2e9;
+  --admin-muted: #bdcdbf;
+  --admin-line: #3b5346;
+  --admin-sidebar: #192e24;
+  --admin-sidebar-line: #3b5346;
+  --admin-active: #344e40;
+  color-scheme: dark;
+}
+
+.chunked-admin :is(button, a):focus-visible {
+  outline: 2px solid var(--admin-gold);
+  outline-offset: -2px;
+}

@@ -1,0 +1,104 @@
+import AdminIcon from './AdminIcon'
+
+const navigation = [
+  {
+    label: 'Workspace',
+    items: [
+      { label: 'Overview', icon: 'overview', href: '/admin' },
+      { label: 'Users', icon: 'users', href: '/admin/users' },
+    ],
+  },
+  {
+    label: 'Platform',
+    items: [
+      { label: 'Analytics', icon: 'analytics', disabled: true },
+      { label: 'Settings', icon: 'settings', disabled: true },
+    ],
+  },
+]
+
+function NavigationItem({ item, activePage, collapsed }) {
+  const isActive = item.label === activePage
+  const className = [
+    'flex min-h-11 w-full items-center gap-3 rounded-lg border-l-2 px-2 text-left text-sm font-medium sm:px-3',
+    collapsed ? 'justify-center' : '',
+    isActive
+      ? 'border-[var(--admin-gold)] bg-[var(--admin-active)] text-[var(--admin-sidebar-text)]'
+      : 'border-transparent text-[var(--admin-sidebar-muted)]',
+    item.disabled ? 'cursor-not-allowed opacity-60' : 'hover:bg-[var(--admin-active)]',
+  ].join(' ')
+
+  const content = (
+    <>
+      <AdminIcon name={item.icon} className={isActive ? 'size-5 shrink-0 text-[var(--admin-gold)]' : undefined} />
+      <span className={collapsed ? 'sr-only' : undefined}>{item.label}</span>
+    </>
+  )
+
+  return item.disabled ? (
+    <button type="button" disabled className={className} title={item.label + ' (unavailable)'}>
+      {content}
+    </button>
+  ) : (
+    <a href={item.href} aria-current={isActive ? 'page' : undefined}
+      className={className} title={collapsed ? item.label : undefined}>
+      {content}
+    </a>
+  )
+}
+
+export default function AdminSidebar({ activePage, collapsed, onToggle }) {
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+
+  return (
+    <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-[var(--admin-sidebar-line)] bg-[var(--admin-sidebar)] text-[var(--admin-sidebar-text)] motion-safe:transition-[width] motion-safe:duration-200 ${collapsed ? 'w-16 sm:w-20' : 'w-34 sm:w-60'}`}>
+      <div
+        className={`flex min-h-18 shrink-0 items-center gap-2 border-b border-[var(--admin-sidebar-line)] ${collapsed ? 'flex-col justify-center px-1 py-3' : 'px-3'
+          }`}
+      >
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--admin-gold)] text-[#243b30]">
+          <AdminIcon name="brand" />
+        </span>
+
+        <span className={collapsed ? 'sr-only' : 'min-w-0 flex-1 font-serif text-sm leading-tight sm:text-lg'}>
+          Chunked Admin
+        </span>
+
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          aria-controls="admin-navigation"
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-[var(--admin-active)]"
+        >
+          <AdminIcon
+            name="collapse"
+            className={`size-5 ${collapsed ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
+
+      <nav aria-label="Admin navigation" id="admin-navigation" className="grow space-y-6 px-2 py-6 sm:px-3">
+        {navigation.map(({ label, items }) => (
+          <div key={label} role="group" aria-label={label}>
+            {!collapsed && (
+              <p className="mb-2 px-2 text-[0.625rem] font-semibold tracking-[0.14em] uppercase text-[var(--admin-sidebar-muted)]">
+                {label}
+              </p>
+            )}
+            <ul className="space-y-1">
+              {items.map((item) => (
+                <li key={item.label}>
+                  <NavigationItem item={item} activePage={activePage} collapsed={collapsed} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+    </aside>
+  )
+}
