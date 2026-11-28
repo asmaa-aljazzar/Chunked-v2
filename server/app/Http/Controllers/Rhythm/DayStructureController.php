@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers\Rhythm;
 
-use App\Models\DayStructure;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Validation\Rule;
-use App\Models\Chunk;
 use Illuminate\Support\Facades\DB;
 
 class DayStructureController extends Controller
@@ -42,16 +40,16 @@ class DayStructureController extends Controller
         // save the rhythm, save each chunk, then update the user’s active rhythm.
         //  Those writes should succeed together.
         $rhythm = DB::transaction(function () use ($user, $data) {
-            $rhythm = new DayStructure();
-            $rhythm->name = $data['name'];
-            $rhythm->type = 'custom';
-            $user->day_structures()->save($rhythm);
+            $rhythm = $user->day_structures()->create([
+                'name' => $data['name'],
+                'type' => 'custom',
+            ]);
 
             foreach ($data['chunks'] as $index => $chunkData) {
-                $chunk = new Chunk();
-                $chunk->name = $chunkData['name'];
-                $chunk->sort_order = $index + 1;
-                $rhythm->chunks()->save($chunk);
+                $rhythm->chunks()->create([
+                    'name' => $chunkData['name'],
+                    'sort_order' => $index + 1,
+                ]);
             }
 
             $user->active_day_structure_id = $rhythm->id;
@@ -109,8 +107,7 @@ class DayStructureController extends Controller
             'name' => ['required', 'string', 'max:255'],
         ]);
 
-        $rhythm->name = $data['name'];
-        $rhythm->save();
+        $rhythm->update($data);
 
         return response()->json($rhythm);
     }
@@ -118,13 +115,13 @@ class DayStructureController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Request $request, string $day_structur)
+    public function destroy(Request $request, string $day_structure)
     {
-        $rhythm = $request->user ()
-        ->day_structures
-        ->findOrFail ($day_structur);
+        $rhythm = $request->user()
+            ->day_structures()
+            ->findOrFail($day_structure);
 
-        $rhythm->delete ();
+        $rhythm->delete();
 
         return response()->noContent();
     }
@@ -151,21 +148,18 @@ class DayStructureController extends Controller
         // Pass those variables into the transaction.
         // Create a copy owned by the user.
         $structure = DB::transaction(function () use ($user, $template, $data) {
-            $structure = new DayStructure();
-            $structure->type = $data['template_key'];
-            $structure->name = $template['name'];
+            $structure = $user->day_structures()->create([
+                'type' => $data['template_key'],
+                'name' => $template['name'],
+            ]);
 
-            $user->day_structures()->save($structure);
-
-            // Copy each chunk into the new rhythm
             foreach (array_values($template['chunks']) as $index => $chunkData) {
-                $chunk = new Chunk();
-                $chunk->name = $chunkData['name'];
-                $chunk->start_time = $chunkData['start_time'] ?? null;
-                $chunk->end_time = $chunkData['end_time'] ?? null;
-                $chunk->sort_order = $index + 1;
-
-                $structure->chunks()->save($chunk);
+                $structure->chunks()->create([
+                    'name' => $chunkData['name'],
+                    'start_time' => $chunkData['start_time'] ?? null,
+                    'end_time' => $chunkData['end_time'] ?? null,
+                    'sort_order' => $index + 1,
+                ]);
             }
 
             // Make the new rhythm active.

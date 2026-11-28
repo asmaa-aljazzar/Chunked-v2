@@ -10,6 +10,8 @@ class Chunk extends Model
 {
     use SoftDeletes;
 
+    protected $fillable = ['name', 'start_time', 'end_time', 'sort_order'];
+
     public function dayStructure(): BelongsTo
     {
         return $this->belongsTo(DayStructure::class);

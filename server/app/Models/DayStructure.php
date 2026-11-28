@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DayStructure extends Model
 {
+    protected $fillable = ['name', 'type'];
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
