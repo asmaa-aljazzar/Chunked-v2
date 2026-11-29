@@ -1,3 +1,7 @@
+import { useContext, useState } from 'react'
+import AuthSessionContext from '../auth/AuthSessionContext'
+import { Link, useNavigate } from 'react-router'
+import api from '../../api'
 import AdminIcon from './AdminIcon'
 
 const navigation = [
@@ -6,6 +10,8 @@ const navigation = [
     items: [
       { label: 'Overview', icon: 'overview', href: '/admin' },
       { label: 'Users', icon: 'users', href: '/admin/users' },
+      { label: 'Plans', icon: 'analytics', href: '/admin/plans' },
+      { label: 'Themes', icon: 'sun', href: '/admin/themes' },
     ],
   },
   {
@@ -40,15 +46,36 @@ function NavigationItem({ item, activePage, collapsed }) {
       {content}
     </button>
   ) : (
-    <a href={item.href} aria-current={isActive ? 'page' : undefined}
+    <Link to={item.href} aria-current={isActive ? 'page' : undefined}
       className={className} title={collapsed ? item.label : undefined}>
       {content}
-    </a>
+    </Link>
   )
 }
 
 export default function AdminSidebar({ activePage, collapsed, onToggle }) {
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+
+  const navigate = useNavigate()
+  const [signOutError, setSignOutError] = useState('')
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const { setSessionUser } = useContext(AuthSessionContext)
+
+  async function handleSignOut() {
+    setSignOutError('')
+    setIsSigningOut(true)
+
+    try {
+      await api.get('/sanctum/csrf-cookie')
+      await api.post('/logout')
+      setSessionUser(null)
+      navigate('/login', { replace: true })
+    } catch {
+      setSignOutError('Could not sign out. Try again.')
+    } finally {
+      setIsSigningOut(false)
+    }
+  }
 
   return (
     <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-[var(--admin-sidebar-line)] bg-[var(--admin-sidebar)] text-[var(--admin-sidebar-text)] motion-safe:transition-[width] motion-safe:duration-200 ${collapsed ? 'w-16 sm:w-20' : 'w-34 sm:w-60'}`}>
@@ -98,6 +125,22 @@ export default function AdminSidebar({ activePage, collapsed, onToggle }) {
           </div>
         ))}
       </nav>
+
+      <div className="shrink-0 border-t border-[var(--admin-sidebar-line)] p-2">
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={isSigningOut}
+          aria-busy={isSigningOut}
+          aria-label={isSigningOut ? 'Signing out…' : 'Sign out'}
+          title="Sign out"
+          className="min-h-11 w-full rounded-lg px-2 text-sm hover:bg-[var(--admin-active)]"
+        >
+          {isSigningOut ? (collapsed ? '…' : 'Signing out…') : collapsed ? '↪' : 'Sign out'}
+        </button>
+
+        {signOutError && <p role="alert" className="text-xs">{signOutError}</p>}
+      </div>
 
     </aside>
   )

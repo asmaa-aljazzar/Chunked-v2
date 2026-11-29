@@ -1,28 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import './AuthLayout.css'
 
 export default function AuthLayout({ login, register }) {
-  const [isLogin, setIsLogin] = useState(() => window.location.pathname === '/login')
+  const { pathname } = useLocation()
+  const isLogin = pathname === '/login'
   const nextPath = isLogin ? '/register' : '/login'
-
-  useEffect(() => {
-    function syncMode() {
-      setIsLogin(window.location.pathname === '/login')
-    }
-
-    window.addEventListener('popstate', syncMode)
-    return () => window.removeEventListener('popstate', syncMode)
-  }, [])
-
-  function switchMode(event) {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return
-    }
-
-    event.preventDefault()
-    window.history.pushState(null, '', nextPath)
-    setIsLogin(nextPath === '/login')
-  }
 
   return (
     <main className="chunked-auth">
@@ -41,9 +23,9 @@ export default function AuthLayout({ login, register }) {
             <span className="chunked-auth__brand">Chunked</span>
             <h1>One chunk at a time.</h1>
             <p>{isLogin ? 'New to Chunked?' : 'Already have an account?'}</p>
-            <a href={nextPath} onClick={switchMode}>
+            <Link to={nextPath}>
               {isLogin ? 'Sign up' : 'Sign in'}
-            </a>
+            </Link>
           </div>
         </aside>
       </div>

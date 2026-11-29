@@ -1,5 +1,6 @@
 import { useState } from "react";
 import api from "../../api";
+import PasswordInput from "../../components/auth/PasswordInput";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -51,28 +52,19 @@ export default function Register() {
           )}
         </label>
 
-        <label className="block">
-          Password
-          <input className={inputClass} name="password" type="password" autoComplete="new-password" required />
-          {errors.password?.[0] && (
-            <p role="alert" className="text-sm text-red-600">{errors.password[0]}</p>
-          )}
-        </label>
+        <PasswordInput
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          error={errors.password?.[0]}
+        />
 
-        <label className="block">
-          Confirm password
-          <input
-            className={inputClass}
-            name="password_confirmation"
-            type="password"
-            autoComplete="new-password"
-            required
-          />
-          {errors.password_confirmation?.[0] && (
-            <p role="alert" className="text-sm text-red-600">{errors.password_confirmation[0]}</p>
-          )}
-        </label>
-
+        <PasswordInput
+          label="Confirm password"
+          name="password_confirmation"
+          autoComplete="new-password"
+          error={errors.password_confirmation?.[0]}
+        />
         <button type="submit" className="chunked-auth__submit">
           Create account
         </button>

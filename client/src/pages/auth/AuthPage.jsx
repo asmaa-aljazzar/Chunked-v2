@@ -1,40 +1,32 @@
-import { useEffect, useState } from 'react'
-import api from '../../api'
-import AuthLayout from '../../layouts/AuthLayout'
+import { useContext } from 'react'
+import { Navigate, useNavigate } from 'react-router'
+import AuthSessionContext from '../../components/auth/AuthSessionContext'
+import AuthLayout from '../../layouts/auth/AuthLayout'
 import Login from './Login'
 import Register from './Register'
 
+function AuthPending() {
+  return (
+    <section className="chunked-auth__fields grid gap-3" role="status">
+      <span className="sr-only">Checking your session</span>
+      <div aria-hidden="true" className="h-9 w-28 rounded-lg bg-current/10" />
+      <div aria-hidden="true" className="h-10 rounded-lg bg-current/5" />
+      <div aria-hidden="true" className="h-10 rounded-lg bg-current/5" />
+    </section>
+  )
+}
+
 export default function AuthPage() {
-  const [message, setMessage] = useState('')
-  const [user, setUser] = useState(null)
-  const [checkingSession, setCheckingSession] = useState(true)
+  const { status, user, setSessionUser } = useContext(AuthSessionContext)
+  const navigate = useNavigate()
 
-  useEffect(() => {
-    api.get('api/user')
-      .then(({ data }) => setUser(data))
-      .catch((error) => {
-        if (error.response?.status !== 401) {
-          setMessage('Could not check your session.')
-        }
-      })
-      .finally(() => setCheckingSession(false))
-  }, [])
+  function handleLogin(loggedInUser) {
+    setSessionUser(loggedInUser)
+    if (loggedInUser.role === 'admin') navigate('/admin', { replace: true })
+  }
 
-  // async function handleLogout() {
-  //   setMessage('')
-  //
-  //   try {
-  //     await api.get('/sanctum/csrf-cookie')
-  //     await api.post('/logout')
-  //     window.location.assign('/login')
-  //     setMessage('Logged out successfully.')
-  //   } catch (error) {
-  //     setMessage(error.response?.status === 401
-  //       ? "You're already signed out."
-  //       : 'Could not log out. Please try again.'
-  //     )
-  //   }
-  // }
+  if (status === 'checking') return <AuthLayout login={<AuthPending />} register={<AuthPending />} />
+  if (user?.role === 'admin') return <Navigate to="/admin" replace />
 
-  return <AuthLayout login={<Login onLogin={setUser} />} register={<Register />} />
+  return <AuthLayout login={<Login onLogin={handleLogin} />} register={<Register />} />
 }

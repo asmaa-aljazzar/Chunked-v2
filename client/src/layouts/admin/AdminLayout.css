@@ -1,0 +1,261 @@
+#root:has(> .chunked-admin) {
+  width: 100%;
+  border: 0;
+  text-align: left;
+}
+
+.chunked-admin {
+  --admin-canvas: #f6f2e9;
+  --admin-surface: #fffdf8;
+  --admin-text: #243b30;
+  --admin-muted: #526459;
+  --admin-line: #ded8ca;
+  --admin-sidebar: #294638;
+  --admin-sidebar-line: #466354;
+  --admin-sidebar-text: #fffdf8;
+  --admin-sidebar-muted: #d3dfd2;
+  --admin-active: #3c594a;
+  --admin-gold: #c5ab73;
+  color-scheme: light;
+}
+
+.chunked-admin[data-theme='dark'] {
+  --admin-canvas: #15251d;
+  --admin-surface: #1f3329;
+  --admin-text: #f6f2e9;
+  --admin-muted: #bdcdbf;
+  --admin-line: #3b5346;
+  --admin-sidebar: #192e24;
+  --admin-sidebar-line: #3b5346;
+  --admin-active: #344e40;
+  color-scheme: dark;
+}
+
+.chunked-admin :is(button, a):focus-visible {
+  outline: 2px solid var(--admin-gold);
+  outline-offset: -2px;
+}
+
+.chunked-admin select {
+  border-radius: 0.75rem;
+  border: 1px solid var(--admin-line);
+  background-color: var(--admin-canvas);
+  color: var(--admin-text);
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+
+  .chunked-admin select,
+  .chunked-admin select::picker(select) {
+    appearance: base-select;
+  }
+
+  .chunked-admin select::picker(select) {
+    border: 1px solid var(--admin-line);
+    border-radius: 0.75rem;
+    background-color: var(--admin-surface);
+    color: var(--admin-text);
+    padding: 0.25rem;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  }
+
+  .chunked-admin select option {
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .chunked-admin select option:is(:hover, :focus-visible) {
+    background-color: var(--admin-canvas);
+  }
+
+  .chunked-admin select option:checked {
+    background-color: color-mix(in srgb,
+        var(--admin-gold) 20%,
+        var(--admin-surface));
+    font-weight: 600;
+  }
+
+  .chunked-admin select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .chunked-admin select::picker-icon {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    color: var(--admin-muted);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .chunked-admin tbody>tr,
+  .admin-record-list>li {
+    animation: admin-record-enter 280ms ease-out both;
+  }
+
+  .registration-bar {
+    transform-origin: bottom;
+    animation: registration-bar-grow 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes admin-record-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes registration-bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plan-edit-dialog[open] {
+    animation: plan-dialog-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .plan-edit-dialog[open]::backdrop {
+    animation: plan-backdrop-enter 200ms ease-out both;
+  }
+}
+
+@keyframes plan-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes plan-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-route-content {
+    animation: admin-route-enter 150ms ease-out;
+  }
+}
+
+@keyframes admin-route-enter {
+  from {
+    opacity: 0.85;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-card-enter {
+    animation: theme-card-enter 340ms ease-out both;
+  }
+}
+
+@keyframes theme-card-enter {
+  from {
+    opacity: 0.45;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.admin-workspace > header {
+  flex-shrink: 0;
+}
+
+.admin-record-scroll {
+  max-height: min(52dvh, 28rem);
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  padding-inline-end: 0.75rem;
+}
+
+.admin-record-scroll:focus-visible {
+  outline: 2px solid var(--admin-gold);
+  outline-offset: -2px;
+}
+
+@media (min-width: 64rem) and (min-height: 46rem) {
+  .admin-route-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .admin-route-content > :not(.admin-fill-panel, .admin-plan-columns, .admin-record-scroll) {
+    flex-shrink: 0;
+  }
+
+  .admin-plan-columns {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .admin-fill-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-self: stretch;
+    min-height: 0;
+  }
+
+  .admin-fill-panel > :not(.admin-record-scroll) {
+    flex-shrink: 0;
+  }
+
+  .admin-record-scroll {
+    flex: 1;
+    min-height: 5rem;
+    max-height: none;
+  }
+}
+.admin-record-scroll.users-table-scroll {
+  padding-inline-end: 0;
+}
+
+.users-table-scroll :is(th, td):last-child {
+  padding-inline-end: 1.5rem;
+}
+.chunked-admin table > tbody > tr:nth-child(odd) {
+  background-color: var(--admin-surface);
+}
+
+.chunked-admin table > tbody > tr:nth-child(even) {
+  background-color: color-mix(
+    in srgb,
+    var(--admin-surface) 45%,
+    var(--admin-canvas)
+  );
+}

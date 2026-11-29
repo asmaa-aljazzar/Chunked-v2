@@ -109,3 +109,47 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+:root {
+  --chunked-scroll-thumb: #557261;
+}
+
+:root:has(.chunked-admin[data-theme='dark']),
+.chunked-admin > aside {
+  --chunked-scroll-thumb: #c5ab73;
+}
+
+:root,
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--chunked-scroll-thumb) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  :root,
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--chunked-scroll-thumb);
+    border-radius: 999px;
+  }
+}

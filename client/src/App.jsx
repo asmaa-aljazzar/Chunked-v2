@@ -1,27 +1,33 @@
-import AdminLayout from './layouts/AdminLayout'
+import AdminLayout from './layouts/admin/AdminLayout'
 import Overview from './pages/admin/Overview'
 import Users from './pages/admin/Users'
 import AuthPage from './pages/auth/AuthPage'
+import { Route, Routes } from 'react-router'
+import RequireAdmin from './components/admin/RequireAdmin'
+import Plans from './pages/admin/Plans'
+import Themes from './pages/admin/Themes'
+
 import './App.css'
-
-const adminPages = {
-  '/admin': { title: 'Overview', Page: Overview },
-  '/admin/users': { title: 'Users', Page: Users },
-}
-
 export default function App() {
-  const path = window.location.pathname.replace(/\/$/, '')
-  const adminPage = adminPages[path]
-
-  if (!adminPage) {
-    return <AuthPage />
-  }
-
-  const { title, Page } = adminPage
-
   return (
-    <AdminLayout activePage={title}>
-      <Page />
-    </AdminLayout>
+    <Routes>
+      <Route path="/" element={<AuthPage />} />
+      <Route path="/login" element={<AuthPage />} />
+      <Route path="/register" element={<AuthPage />} />
+
+      <Route
+        path="/admin"
+        element={
+          <RequireAdmin>
+            <AdminLayout />
+          </RequireAdmin>
+        }
+      >
+        <Route index element={<Overview />} />
+        <Route path="users" element={<Users />} />
+        <Route path="plans" element={<Plans />} />
+        <Route path="themes" element={<Themes />} />
+      </Route>
+    </Routes>
   )
 }
