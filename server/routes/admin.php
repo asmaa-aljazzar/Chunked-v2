@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\ThemeController;
+use App\Http\Controllers\Admin\ThemePaletteController;
 use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,3 +11,6 @@ Route::get('/overview', [OverviewController::class, 'index']);
 Route::get('/users', [UserController::class, 'index']);
 Route::apiResource('plans', PlanController::class)
     ->only(['index', 'store', 'show', 'update']);
+Route::apiResource('themes', ThemeController::class)
+    ->only(['index', 'store', 'show', 'update']);
+Route::post('themes/suggest-palette', ThemePaletteController::class);

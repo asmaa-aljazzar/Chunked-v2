@@ -12,6 +12,6 @@ class UserController extends Controller
         return User::query()
             ->latest('created_at')
             ->orderByDesc('id')
-            ->paginate(15, ['id', 'name', 'email', 'role', 'created_at']);
+            ->paginate(10, ['id', 'name', 'email', 'role', 'created_at']);
     }
 }

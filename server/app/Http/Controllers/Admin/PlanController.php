@@ -12,7 +12,7 @@ class PlanController extends Controller
     {
         return Plan::query()
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate(10);
     }
 
     public function store(Request $request)

@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+
+class ThemePaletteController extends Controller
+{
+    /**
+     * Handle the incoming request.
+     */
+    // __invoke() is a special PHP method that runs when you call an object like a function.
+    //  In Laravel, it’s useful for a controller that handles one action, like suggesting a palette.
+    public function __invoke(Request $request)
+    {
+        $data = $request->validate([
+            'description' => ['required', 'string', 'max:500'],
+            'mode' => ['required', 'in:light,dark'],
+        ]);
+
+        $key = config('services.gemini.key');
+        $model = config('services.gemini.model');
+
+        if (blank($key)) {
+            return response()->json(['message' => 'Gemini is not configured.'], 503);
+        }
+
+        $prompt = "Suggest a {$data['mode']} color palette for the Chunked app.\n"
+            . "Theme description: {$data['description']}\n"
+            . 'Return a JSON object with exactly these keys: primary, background, surface, text, accent. '
+            . 'Use six-digit hex colors like #245747. Make text easy to read on both background and surface.';
+
+        try {
+            $response = Http::timeout(20)
+                ->withHeaders(['x-goog-api-key' => $key])
+                ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
+                    'contents' => [
+                        ['parts' => [['text' => $prompt]]],
+                    ],
+                    'generationConfig' => ['responseMimeType' => 'application/json'],
+                ]);
+        } catch (ConnectionException) {
+            return response()->json(['message' => 'Could not reach Gemini. Try again.'], 503);
+        }
+
+        if ($response->failed()) {
+            logger()->warning('Gemini palette request failed', [
+                'reason' => $response->json('error.details.0.reason'),
+                'message' => $response->json('error.message'),
+            ]);
+
+            return response()->json([
+                'message' => 'Gemini could not generate a palette.',
+                'provider_status' => $response->status(),
+            ], 502);
+        }
+        $colors = json_decode((string) $response->json('candidates.0.content.parts.0.text'), true);
+
+        $validator = Validator::make(['colors' => $colors], [
+            'colors' => [
+                'required',
+                'array:primary,background,surface,text,accent',
+                'required_array_keys:primary,background,surface,text,accent',
+            ],
+            'colors.*' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/D'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => 'Gemini returned an invalid palette. Try again.'], 502);
+        }
+
+
+        return response()->json(['colors' => $colors]);
+    }
+}
