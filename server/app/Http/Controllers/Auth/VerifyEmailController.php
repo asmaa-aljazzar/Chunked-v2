@@ -3,29 +3,42 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Auth\Events\Verified;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class VerifyEmailController extends Controller
 {
-    /**
-     * Mark the authenticated user's email address as verified.
-     */
-    public function __invoke(EmailVerificationRequest $request): RedirectResponse
+    public function __invoke(Request $request, string $id, string $hash): RedirectResponse
     {
-        if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->intended(
-                config('app.frontend_url').'/dashboard?verified=1'
-            );
+        $frontend = rtrim(config('app.frontend_url'), '/');
+        $user = User::find($id);
+
+        if (! $user || ! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            return redirect()->away($frontend.'/verification-link-invalid');
         }
 
-        if ($request->user()->markEmailAsVerified()) {
-            event(new Verified($request->user()));
+        if (! $user->hasVerifiedEmail()) {
+            abort_unless($user->markEmailAsVerified(), 500);
+            event(new Verified($user));
         }
 
-        return redirect()->intended(
-            config('app.frontend_url').'/dashboard?verified=1'
-        );
+        $pending = $request->session()->get('pending_registration');
+
+        if (
+            Auth::guest()
+            && ($pending['user_id'] ?? null) === $user->getKey()
+            && ($pending['expires_at'] ?? 0) > now()->timestamp
+        ) {
+            $request->session()->forget('pending_registration');
+            Auth::login($user);
+            $request->session()->regenerate();
+
+            return redirect()->away($frontend.'/day');
+        }
+
+        return redirect()->away($frontend.'/login?verified=1');
     }
 }

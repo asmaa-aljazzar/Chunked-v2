@@ -10,12 +10,12 @@
 
 **Delivery.** Connect signed-in accounts to DAY first. Guest planning follows the DAY tasks card so both use the same planner.
 
-## Resume email verification after signing in
+## Verify email before signing in
 
-**Problem.** A user who registers in one browser and opens the verification email in another has no Chunked session in the second browser. Laravel used to redirect that browser to its own `GET /login`, which returned 405 because the backend login endpoint accepts `POST`.
+**Problem.** The old verification link required a signed-in session. Opening it in another browser could send the user to Laravel's login endpoint and show a 405.
 
-**Decision.** Send signed-out visitors to React's login page. Laravel saves the original signed verification URL in the second browser's session as `url.intended`. After successful login, the backend checks that the saved URL starts with the configured Laravel verification prefix, removes it from the session, and returns it as `verification_url`. Removing it lets the verification controller's intended redirect fall back to DAY. Ordinary login still returns `204 No Content`.
+**Decision.** Signup shows **Check your inbox** and leaves the user signed out. Laravel rejects sign-in attempts until the account's email is verified. A valid signed link verifies the email in either browser. If the browser has a matching, unexpired registration session, Laravel signs the user in and opens DAY. Otherwise it opens React's sign-in page.
 
-**Status.** The guest redirect and login response are in place. React still needs to open `verification_url` when the login response includes it. Laravel then validates the signed link against the signed-in account and redirects to DAY.
+**Error handling.** Expired or invalid links and links for deleted accounts open a page explaining that the verification link is invalid or has expired. Users can request a fresh link while signed out from the error page or the inbox page. The resend request returns the same confirmation for unknown, verified, and unverified addresses and limits repeated requests. Visual polish is deferred to the frontend phase.
 
-**How to check.** Register in one browser, open the email link in a second browser while signed out, and sign in with the same account. The expected result is that DAY opens after verification and `email_verified_at` contains a timestamp. A regular login should still work without a pending link.
+**How to check.** Register with a fresh account and confirm that sign-in is blocked before verification. Open the email link in the registration browser and confirm DAY opens automatically. Repeat with a new account and open the link in a second browser. Confirm it goes to sign-in and that signing in opens DAY.

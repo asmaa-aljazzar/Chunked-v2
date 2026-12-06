@@ -9,6 +9,16 @@ use Illuminate\Support\Facades\DB;
 
 class DayStructureController extends Controller
 {
+    public function active(Request $request)
+    {
+        $user = $request->user();
+        $rhythm = $user->day_structures()
+            ->with(['chunks' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
+            ->find($user->active_day_structure_id);
+
+        return response()->json(['active_day_structure' => $rhythm]);
+    }
+
     /**
      * Display a listing of the resource.
      */

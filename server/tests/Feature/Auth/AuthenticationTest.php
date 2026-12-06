@@ -44,4 +44,17 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertNoContent();
     }
+
+    public function test_unverified_users_cannot_sign_in(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->postJson('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'Verify your email before signing in.');
+
+        $this->assertGuest();
+    }
 }

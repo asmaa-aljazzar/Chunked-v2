@@ -1,5 +1,4 @@
 <?php
-use App\Http\Middleware\AdminOnly;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -12,7 +11,14 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 Route::prefix('admin')
-    ->middleware(['auth:sanctum', AdminOnly::class])
+    ->middleware(['auth:sanctum', 'adminOnly'])
     ->group(function () {
         require __DIR__.'/admin.php';
     });
+
+Route::prefix('user')
+->middleware((['auth:sanctum', 'userOnly', 'verified']))
+->group(function () {
+    require __DIR__ . '/rhythm.php';
+    
+});

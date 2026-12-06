@@ -1,39 +1,24 @@
 import { useState } from "react";
-import api from "../../api";
 import PasswordInput from '../../components/auth/PasswordInput'
 
-export default function Login({ onLogin }) {
+export default function Login({ submitAuth, isSubmitting }) {
   const inputClass = 'chunked-auth__input';
 
   const [errors, setErrors] = useState({});
-  const [isSigningIn, setIsSigningIn] = useState(false)
 
   async function handleSubmit(event) {
     event.preventDefault();
     setErrors({});
-    setIsSigningIn(true);
 
     const formData = Object.fromEntries(new FormData(event.currentTarget));
 
     try {
-      await api.get('/sanctum/csrf-cookie');
-
-      const response = await api.post('/login', formData);
-
-      if (response.status === 204) {
-        const userResponse = await api.get('/api/user');
-        // this will set the user data
-        onLogin(userResponse.data);
-      }
-      else
-        console.warn('Login did not complete. Try again while signed out.')
+      await submitAuth('/login', formData)
     } catch (error) {
-      console.error(error.response?.status, error.message)
-      setErrors(error.response?.data?.errors ?? {});
-    } finally {
-      setIsSigningIn(false)
+      setErrors(error.response?.data?.errors ?? {
+        form: 'Could not complete this request. Refresh and try again.',
+      })
     }
-
   }
 
   return (
@@ -58,13 +43,14 @@ export default function Login({ onLogin }) {
           error={errors.password?.[0]}
         />
 
+        {errors.form && <p role="alert" className="text-sm text-red-600">{errors.form}</p>}
         <button
           type="submit"
           className="chunked-auth__submit disabled:cursor-wait disabled:opacity-60"
-          disabled={isSigningIn}
-          aria-busy={isSigningIn}
+          disabled={isSubmitting}
+          aria-busy={isSubmitting}
         >
-          {isSigningIn ? 'Signing in…' : 'Sign in'}
+          {isSubmitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
     </section>

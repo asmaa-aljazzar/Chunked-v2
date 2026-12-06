@@ -4,6 +4,7 @@ use App\Http\Controllers\Rhythm\DayStructureController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/day-structures/templates', [DayStructureController::class, 'templates']);
+Route::get('/day-structures/active', [DayStructureController::class, 'active']);
 
 Route::post('/day-structures/from-template', [
     DayStructureController::class,

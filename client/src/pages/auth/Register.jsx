@@ -1,10 +1,8 @@
 import { useState } from "react";
-import api from "../../api";
 import PasswordInput from "../../components/auth/PasswordInput";
 
-const API_URL = import.meta.env.VITE_API_URL;
 
-export default function Register() {
+export default function Register({ submitAuth, isSubmitting }) {
   const [errors, setErrors] = useState({});
   const inputClass = 'chunked-auth__input'
 
@@ -15,19 +13,12 @@ export default function Register() {
     const formData = Object.fromEntries(new FormData(event.currentTarget));
 
     try {
-      await api.get('/sanctum/csrf-cookie');
-
-      const response = await api.post('/register', formData);
-
-      if (response.status === 204)
-        console.log('Account created');
-      else
-        console.warn('Registration did not complete. Try again while signed out.')
+      await submitAuth('/register', formData)
     } catch (error) {
-      console.error(error.response?.status, error.message)
-      setErrors(error.response?.data?.errors ?? {});
+      setErrors(error.response?.data?.errors ?? {
+        form: 'Could not complete this request. Refresh and try again.',
+      })
     }
-
   }
 
   return (
@@ -65,8 +56,9 @@ export default function Register() {
           autoComplete="new-password"
           error={errors.password_confirmation?.[0]}
         />
-        <button type="submit" className="chunked-auth__submit">
-          Create account
+        {errors.form && <p role="alert" className="text-sm text-red-600">{errors.form}</p>}
+        <button type="submit" className="chunked-auth__submit disabled:opacity-60" disabled={isSubmitting} aria-busy={isSubmitting}>
+          {isSubmitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
     </section>

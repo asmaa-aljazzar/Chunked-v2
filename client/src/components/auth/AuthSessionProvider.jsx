@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../../api'
 import AuthSessionContext from './AuthSessionContext'
 
@@ -6,10 +6,10 @@ export default function AuthSessionProvider({ children }) {
   const [session, setSession] = useState({ status: 'checking', user: null })
   const initialRequest = useRef(null)
 
-  function setSessionUser(user) {
+  const setSessionUser = useCallback((user) => {
     initialRequest.current?.abort()
     setSession({ status: 'ready', user })
-  }
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()

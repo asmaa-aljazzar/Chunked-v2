@@ -1,5 +1,6 @@
-import { useContext } from 'react'
+import { useContext, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
+import api from '../../api'
 import AuthSessionContext from '../../components/auth/AuthSessionContext'
 import AuthLayout from '../../layouts/auth/AuthLayout'
 import Login from './Login'
@@ -18,15 +19,42 @@ function AuthPending() {
 
 export default function AuthPage() {
   const { status, user, setSessionUser } = useContext(AuthSessionContext)
-  const navigate = useNavigate()
+  const submitting = useRef(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function handleLogin(loggedInUser) {
-    setSessionUser(loggedInUser)
-    if (loggedInUser.role === 'admin') navigate('/admin', { replace: true })
+  const navigate = useNavigate()
+  async function submitAuth(path, fields) {
+    if (submitting.current) return
+    submitting.current = true
+    setIsSubmitting(true)
+
+    try {
+      await api.get('/sanctum/csrf-cookie')
+      await api.post(path, fields)
+
+      if (path === '/register') {
+        navigate('/check-inbox', { replace: true })
+        return
+      }
+
+      const { data } = await api.get('/api/user')
+      setSessionUser(data)
+    } finally {
+      submitting.current = false
+      setIsSubmitting(false)
+    }
   }
 
   if (status === 'checking') return <AuthLayout login={<AuthPending />} register={<AuthPending />} />
-  if (user?.role === 'admin') return <Navigate to="/admin" replace />
+  if (status === 'error') return <main role="alert">Could not check your session. Refresh to try again.</main>
+  if (user?.role === 'admin') return <Navigate to='/admin' replace />
+  if (user && !user.email_verified_at) return <main>Check your inbox to verify your email.</main>
+  if (user) return <Navigate to="/day" />
 
-  return <AuthLayout login={<Login onLogin={handleLogin} />} register={<Register />} />
+  return (
+    <AuthLayout
+      login={<Login submitAuth={submitAuth} isSubmitting={isSubmitting} />}
+      register={<Register submitAuth={submitAuth} isSubmitting={isSubmitting} />}
+    />
+  )
 }
