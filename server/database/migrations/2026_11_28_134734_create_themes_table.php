@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('themes', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('mode', 5);
+            $table->enum('mode', ['light', 'dark']);
             $table->json('colors');
             $table->boolean('is_active')->default(true);
             $table->timestamps();

@@ -16,8 +16,8 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained()->cascadeOnDelete();
             $table->string('title', 160);
             $table->string('category', 60)->default('Ambient');
-            $table->string('kind', 16);
-            $table->string('source_type', 16);
+            $table->enum('kind', ['audio', 'video']);
+            $table->enum('source_type', ['file', 'user_upload', 'youtube']);
             $table->string('storage_disk', 32)->nullable();
             $table->text('file_path')->nullable();
             $table->text('external_url')->nullable();

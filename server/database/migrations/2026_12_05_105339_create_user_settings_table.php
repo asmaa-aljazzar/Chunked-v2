@@ -15,7 +15,6 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
             $table->foreignId('theme_id')->nullable()->constrained('themes')->nullOnDelete();
-            $table->foreignId('user_theme_id')->nullable()->constrained('user_themes')->nullOnDelete();
             $table->string('language', 12)->default('en');
             $table->string('navigation_position', 20)->default('sidebar');
             $table->string('timezone', 64)->default('Asia/Amman');

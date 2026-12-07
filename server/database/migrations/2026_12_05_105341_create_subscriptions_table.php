@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->foreignId('plan_id')->constrained()->restrictOnDelete();
-            $table->string('status', 20)->default('pending');
+            $table->enum('status', ['pending', 'active', 'past_due', 'canceled', 'expired'])->default('pending');
             $table->timestamp('starts_at')->nullable();
             $table->timestamp('ends_at')->nullable();
             $table->timestamp('canceled_at')->nullable();

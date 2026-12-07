@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('name');
             $table->decimal('price', 10, 2);
             $table->char('currency', 3);
-            $table->string('billing_interval');
+            $table->enum('billing_interval', ['none', 'month', 'year']);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

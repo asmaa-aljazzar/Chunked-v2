@@ -16,11 +16,11 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('chunk_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('goal_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('chunk_name_snapshot')->nullable();
+            $table->string('chunk_name_snapshot')->nullable(); // For history when change the chunk name
             $table->string('title');
             $table->text('description')->nullable();
             $table->date('planned_date');
-            $table->string('priority', 10)->default('medium');
+            $table->enum('priority', ['low', 'medium', 'high'])->default('medium');
             $table->timestamp('completed_at')->nullable();
             $table->unsignedInteger('sort_order')->default(0);
             $table->timestamps();

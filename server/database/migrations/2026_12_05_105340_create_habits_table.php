@@ -19,6 +19,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->json('weekdays');
             $table->boolean('add_to_day')->default(false);
+            $table->unsignedSmallInteger('daily_target')->default(1);
             $table->timestamp('archived_at')->nullable();
             $table->timestamps();
         });

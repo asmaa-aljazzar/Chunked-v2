@@ -19,7 +19,7 @@ class ThemeController extends Controller
         $search = trim($filters['search'] ?? '');
         $mode = $filters['mode'] ?? null;
 
-        $query = Theme::query();
+        $query = Theme::query()->whereNull('user_id');
 
         if ($search !== '') {
             $query->where('name', 'like', "%{$search}%");
@@ -51,11 +51,15 @@ class ThemeController extends Controller
 
     public function show(Theme $theme)
     {
+        abort_unless($theme->user_id === null, 404);
+
         return response()->json($theme);
     }
 
     public function update(Request $request, Theme $theme)
     {
+        abort_unless($theme->user_id === null, 404);
+
         $data = $request->validate($this->rules(partial: true));
         $theme->update($data);
 

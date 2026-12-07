@@ -26,12 +26,12 @@ return new class extends Migration
             $table->unsignedSmallInteger('focus_minutes')->default(25);
             $table->unsignedSmallInteger('break_minutes')->default(5);
             $table->unsignedSmallInteger('planned_sessions')->default(1);
-            $table->string('transition_mode', 12)->default('manual');
+            $table->enum('transition_mode', ['manual', 'automatic'])->default('manual');
             $table->unsignedSmallInteger('completed_sessions')->default(0);
             // focus or break.
             $table->enum('phase', ['focus', 'break'])->default('focus');
             // What is the timer doing? For example, it can be ready to start, running, or paused. A timer can be in the break phase and be paused at the same time.
-            $table->enum('status', ['ready', 'running', 'paused', 'completed'])
+            $table->enum('status', ['ready', 'running', 'paused', 'completed', 'boundary'])
                 ->default('ready');
             // How much time is left when the phase is set up or paused
             $table->unsignedInteger('phase_remaining_seconds');

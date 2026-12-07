@@ -15,8 +15,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('habit_id')->constrained()->cascadeOnDelete();
             $table->date('completed_on');
+            $table->unsignedSmallInteger('completed_count')->default(1);
+            $table->unsignedSmallInteger('target_count')->default(1);
             $table->timestamps();
-
             $table->unique(['habit_id', 'completed_on']);
         });
     }

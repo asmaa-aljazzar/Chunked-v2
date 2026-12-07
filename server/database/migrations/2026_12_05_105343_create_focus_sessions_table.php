@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('chunk_name_snapshot')->nullable();
             $table->date('planned_date');
             $table->unsignedSmallInteger('session_number');
-            $table->string('status', 12)->default('running');
+            $table->enum('status', ['running', 'paused', 'completed', 'partial', 'abandoned'])->default('running');
             $table->unsignedInteger('planned_seconds');
             $table->unsignedInteger('focused_seconds')->default(0);
             $table->unsignedInteger('remaining_seconds');

@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('subscription_id')->constrained()->restrictOnDelete();
             $table->decimal('amount', 10, 2);
             $table->char('currency', 3);
-            $table->string('status', 20)->default('pending');
+            $table->enum('status', ['pending', 'succeeded', 'failed', 'refunded'])->default('pending');
             $table->string('provider', 32);
             $table->string('provider_payment_id')->nullable()->unique();
             $table->timestamp('paid_at')->nullable();
