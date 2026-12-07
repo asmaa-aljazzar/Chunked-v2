@@ -13,9 +13,11 @@ return new class extends Migration
     {
         Schema::create('themes', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->nullable()->constrained()->cascadeOnDelete();
             $table->string('name');
             $table->enum('mode', ['light', 'dark']);
             $table->json('colors');
+            $table->json('decorations')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

@@ -19,7 +19,7 @@ return new class extends Migration
             $table->timestamp('starts_at')->nullable();
             $table->timestamp('ends_at')->nullable();
             $table->timestamp('canceled_at')->nullable();
-            $table->string('provider_subscription_id')->nullable()->unique();
+            $table->enum('provider', ['stripe', 'orange_money'])->nullable();
             $table->timestamps();
 
             $table->index(['user_id', 'status']);

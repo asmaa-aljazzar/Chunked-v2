@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // stores the small steps inside a task
         Schema::create('task_checklist_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('task_id')->constrained()->cascadeOnDelete();
