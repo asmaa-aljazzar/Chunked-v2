@@ -16,6 +16,7 @@
   --admin-sidebar-muted: #d3dfd2;
   --admin-active: #3c594a;
   --admin-gold: #c5ab73;
+  --primary: var(--admin-gold);
   color-scheme: light;
 }
 

@@ -1,7 +1,9 @@
-import { useContext, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
+import { useDispatch, useSelector } from 'react-redux'
 import api from '../../api'
-import AuthSessionContext from '../../components/auth/AuthSessionContext'
+import { setSessionUser } from '../../features/auth/authSlice'
+import SessionStatus from '../../components/auth/SessionStatus'
 import AuthLayout from '../../layouts/auth/AuthLayout'
 import Login from './Login'
 import Register from './Register'
@@ -18,7 +20,8 @@ function AuthPending() {
 }
 
 export default function AuthPage() {
-  const { status, user, setSessionUser } = useContext(AuthSessionContext)
+  const dispatch = useDispatch()
+  const { status, user } = useSelector((state) => state.auth)
   const submitting = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -38,7 +41,7 @@ export default function AuthPage() {
       }
 
       const { data } = await api.get('/api/user')
-      setSessionUser(data)
+      dispatch(setSessionUser(data))
     } finally {
       submitting.current = false
       setIsSubmitting(false)
@@ -46,7 +49,7 @@ export default function AuthPage() {
   }
 
   if (status === 'checking') return <AuthLayout login={<AuthPending />} register={<AuthPending />} />
-  if (status === 'error') return <main role="alert">Could not check your session. Refresh to try again.</main>
+  if (status === 'error') return <SessionStatus failed />
   if (user?.role === 'admin') return <Navigate to='/admin' replace />
   if (user && !user.email_verified_at) return <main>Check your inbox to verify your email.</main>
   if (user) return <Navigate to="/day" />

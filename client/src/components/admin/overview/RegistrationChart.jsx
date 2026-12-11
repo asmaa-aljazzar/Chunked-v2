@@ -8,7 +8,7 @@ export default function RegistrationChart({ registrations }) {
 
   return (
     <section className="mt-6 rounded-xl border border-[var(--admin-line)] bg-[var(--admin-surface)] p-4">
-      <h2 className="m-0! font-serif! text-xl! font-semibold! text-inherit!">
+      <h2 className="m-0! text-xl! font-semibold! text-inherit!">
         New registrations · Last 7 days
       </h2>
       <ul

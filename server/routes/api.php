@@ -1,13 +1,13 @@
 <?php
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AiUsageController;
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/ai/usage', AiUsageController::class);
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
-
-    require __DIR__.'/rhythm.php';
 });
 
 Route::prefix('admin')
@@ -16,9 +16,10 @@ Route::prefix('admin')
         require __DIR__.'/admin.php';
     });
 
-Route::prefix('user')
-->middleware((['auth:sanctum', 'userOnly', 'verified']))
-->group(function () {
+Route::middleware(['auth:sanctum', 'userOnly', 'verified'])->group(function () {
+    Route::post('/activity/visit', \App\Http\Controllers\ActivityStreakController::class);
     require __DIR__ . '/rhythm.php';
-    
+    require __DIR__ . '/tasks.php';
+    require __DIR__ . '/goals.php';
+    require __DIR__ . '/habits.php';
 });

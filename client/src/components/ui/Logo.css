@@ -1,0 +1,54 @@
+.chunked-logo {
+  --logo-glow: brightness(1.15) drop-shadow(0 0 2px var(--logo-active)) drop-shadow(0 0 5px color-mix(in srgb, var(--logo-active) 65%, transparent));
+  --logo-active: var(--primary, #3f6e5d);
+  --logo-muted: color-mix(in srgb, var(--logo-active) 55%, transparent);
+  display: inline-block;
+  overflow: visible;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.chunked-logo--on-dark {
+  --logo-active: color-mix(in srgb, var(--primary, #3f6e5d) 25%, white);
+  --logo-muted: color-mix(in srgb, var(--logo-active) 65%, transparent);
+}
+
+.chunked-logo__chunk {
+  stroke: var(--logo-muted);
+  filter: none;
+  animation: chunked-logo-active 6s ease-in-out infinite;
+}
+
+.chunked-logo__chunk--top {
+  animation-delay: 0s;
+}
+
+.chunked-logo__chunk--left {
+  stroke: var(--logo-active);
+  filter: var(--logo-glow);
+  animation-delay: -4s;
+}
+
+.chunked-logo__chunk--bottom {
+  animation-delay: -2s;
+}
+
+@keyframes chunked-logo-active {
+  0%,
+  100% {
+    stroke: var(--logo-active);
+    filter: var(--logo-glow);
+  }
+
+  33.333%,
+  66.667% {
+    stroke: var(--logo-muted);
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chunked-logo__chunk {
+    animation: none;
+  }
+}

@@ -1,18 +1,37 @@
-import AdminLayout from './layouts/admin/AdminLayout'
-import Overview from './pages/admin/Overview'
-import Users from './pages/admin/Users'
-import AuthPage from './pages/auth/AuthPage'
-import ResendVerification from './pages/auth/ResendVerification'
+import { lazy, Suspense, useEffect } from 'react'
+import { useDispatch } from 'react-redux'
 import { Route, Routes, Link } from 'react-router'
 import RequireAdmin from './components/admin/RequireAdmin'
-import Plans from './pages/admin/Plans'
-import Themes from './pages/admin/Themes'
-import UserLayout from './layouts/user/UserLayout'
-// import Day from './pages/user/Day'
+import SessionStatus from './components/auth/SessionStatus'
+import { fetchCurrentUser } from './features/auth/authSlice'
 
 import './App.css'
+
+const AdminLayout = lazy(() => import('./layouts/admin/AdminLayout'))
+const Overview = lazy(() => import('./pages/admin/Overview'))
+const Users = lazy(() => import('./pages/admin/Users'))
+const AuthPage = lazy(() => import('./pages/auth/AuthPage'))
+const ResendVerification = lazy(() => import('./pages/auth/ResendVerification'))
+const Plans = lazy(() => import('./pages/admin/Plans'))
+const Themes = lazy(() => import('./pages/admin/Themes'))
+const UserLayout = lazy(() => import('./layouts/user/UserLayout'))
+const Day = lazy(() => import('./pages/user/Day'))
+const OverdueTasks = lazy(() => import('./features/day/OverdueTasks'))
+const Settings = lazy(() => import('./pages/user/Settings'))
+const Goals = lazy(() => import('./features/goals/Goals'))
+const GoalsLayout = lazy(() => import('./features/goals/GoalsLayout'))
+const GoalHistory = lazy(() => import('./features/goals/GoalHistory'))
+const Habits = lazy(() => import('./features/habits/Habits'))
 export default function App() {
+  const dispatch = useDispatch()
+
+  useEffect(() => {
+    // Check Laravel's session once when the root app mounts.
+    dispatch(fetchCurrentUser())
+  }, [dispatch])
+
   return (
+    <Suspense fallback={<SessionStatus />}>
     <Routes>
       <Route path="/" element={<AuthPage />} />
       <Route path="/login" element={<AuthPage />} />
@@ -40,7 +59,15 @@ export default function App() {
       />
       <Route path="/resend-verification" element={<ResendVerification />} />
       <Route element={<UserLayout />}>
-        <Route path="/day" element={"Day comming soon..."} />
+        <Route path="/day" element={<Day />} />
+        <Route path="/day/overdue" element={<OverdueTasks />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/habits" element={<Habits />} />
+        <Route path="/goals" element={<GoalsLayout />}>
+          <Route index element={<Goals />} />
+          <Route path="completed" element={<GoalHistory key="completed" kind="completed" />} />
+          <Route path="archived" element={<GoalHistory key="archived" kind="archived" />} />
+        </Route>
       </Route>
 
       <Route
@@ -57,5 +84,6 @@ export default function App() {
         <Route path="themes" element={<Themes />} />
       </Route>
     </Routes>
+    </Suspense>
   )
 }

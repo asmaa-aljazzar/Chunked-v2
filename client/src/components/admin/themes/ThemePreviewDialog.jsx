@@ -1,4 +1,5 @@
 import AdminDialog from '../AdminDialog'
+import Logo from '../../ui/Logo'
 
 const primaryButtonClass =
   'rounded-lg bg-[var(--admin-gold)] px-4 py-2 text-sm font-semibold text-[#243b30] disabled:opacity-50'
@@ -32,16 +33,17 @@ export default function ThemePreviewDialog({
       size="max-w-2xl"
       busy={isCreating || isUpdatingAvailability}
     >
-      <h2 id="theme-preview-heading" className="m-0! mb-4! font-serif! text-xl! text-inherit!">
+      <h2 id="theme-preview-heading" className="m-0! mb-4! text-xl! text-inherit!">
         {savedTheme?.name ?? 'Theme preview'}
       </h2>
 
       <div
         className="rounded-xl p-4"
-        style={{ backgroundColor: colors.background, color: colors.text }}
+        style={{ '--primary': colors.primary, backgroundColor: colors.background, color: colors.text }}
       >
         <div className="rounded-lg p-4" style={{ backgroundColor: colors.surface }}>
-          <p className="font-serif text-xl font-semibold">Today’s chunks</p>
+          <Logo size={40} />
+          <p className="text-xl font-semibold">Today’s chunks</p>
           <p className="text-sm">Pick a task and make time to focus.</p>
 
           <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">

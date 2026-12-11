@@ -244,7 +244,7 @@ export default function Themes() {
         aria-labelledby="saved-themes-heading"
         className="admin-fill-panel rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-surface)] p-4 sm:p-5"
       >
-        <h2 id="saved-themes-heading" className="m-0! mb-4! font-serif! text-xl! text-inherit!">
+        <h2 id="saved-themes-heading" className="m-0! mb-4! text-xl! text-inherit!">
           Saved themes
         </h2>
 

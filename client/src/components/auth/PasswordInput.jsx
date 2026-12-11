@@ -1,6 +1,16 @@
 import { useId, useState } from 'react'
 
-export default function PasswordInput({ label, name, autoComplete, error }) {
+export function PasswordRules({ id }) {
+  return <aside id={id} className="chunked-auth__password-rules">
+    <div className="font-semibold">Password requirements</div>
+    <ul className="mt-1 list-disc space-y-1 ps-4">
+      <li>At least 8 characters</li>
+      <li>Both passwords must match</li>
+    </ul>
+  </aside>
+}
+
+export default function PasswordInput({ label, name, autoComplete, error, describedBy }) {
   const id = useId()
   const [visible, setVisible] = useState(false)
   const toggleLabel = `${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`
@@ -16,6 +26,7 @@ export default function PasswordInput({ label, name, autoComplete, error }) {
           name={name}
           type={visible ? 'text' : 'password'}
           autoComplete={autoComplete}
+          aria-describedby={describedBy}
           required
         />
         <button

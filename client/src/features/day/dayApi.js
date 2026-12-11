@@ -1,0 +1,93 @@
+import api from '../../api'
+
+// Translate Laravel's response once so the UI can keep using camelCase fields.
+export function toDayStructure(structure) {
+  if (!structure) return null
+  return {
+    id: structure.id,
+    name: structure.name,
+    type: structure.type,
+    chunks: (structure.chunks ?? []).map((chunk) => ({
+      id: chunk.id,
+      name: chunk.name,
+      startTime: chunk.start_time,
+      endTime: chunk.end_time,
+      sortOrder: chunk.sort_order,
+    })).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
+  }
+}
+
+export function toTask(task) {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description ?? '',
+    plannedDate: task.planned_date?.slice(0, 10) ?? null,
+    pinned: Boolean(task.pinned),
+    chunkId: task.chunk_id,
+    chunkName: task.chunk_name_snapshot,
+    goalId: task.goal_id,
+    goalTitle: task.goal?.title ?? null,
+    priority: task.priority,
+    completedAt: task.completed_at,
+    sortOrder: task.sort_order,
+  }
+}
+
+export function toTaskInput(task) {
+  const fields = {
+    title: 'title', description: 'description', plannedDate: 'planned_date',
+    chunkId: 'chunk_id', priority: 'priority', completedAt: 'completed_at',
+    goalId: 'goal_id', pinned: 'pinned',
+  }
+  return Object.fromEntries(Object.entries(fields)
+    .filter(([key]) => Object.hasOwn(task, key))
+    .map(([key, field]) => [field, ['chunkId', 'goalId'].includes(key) ? (task[key] === '' || task[key] == null ? null : Number(task[key])) : task[key]]))
+}
+
+export function dayRequestError(error, fallback) {
+  const status = error.response?.status
+  if (status === 401) return { message: 'Your session has ended. Sign in again.', errors: {} }
+  if (status === 419) return { message: 'Your session needs refreshing. Refresh the page and try again.', errors: {} }
+  if (status === 403) return { message: 'Your account cannot access this planner. Check your email verification.', errors: {} }
+  if (status === 409) return { message: error.response.data.message ?? 'Refresh your day and try again.', errors: {} }
+  if (status === 404) return { message: 'This item is no longer available. Reload your day and try again.', errors: {} }
+  if (status === 422) {
+    const errors = error.response.data.errors ?? {}
+    return { message: Object.values(errors).flat()[0] ?? 'Please check the details and try again.', errors }
+  }
+  return { message: fallback, errors: {} }
+}
+
+export async function loadDay(date, signal, includeStructure, isToday) {
+  if (isToday) await api.post('/api/tasks/carry-pinned', { today: date }, { signal })
+  const tasksRequest = api.get('/api/tasks', {
+    params: { planned_date: date, overdue_before: isToday ? date : undefined },
+    signal,
+  }).then(({ data }) => ({
+    tasks: data.tasks.map(toTask),
+    ...(isToday ? {
+      overdueTasks: data.overdue_tasks.map(toTask),
+      unscheduledTasks: data.unscheduled_tasks.map(toTask),
+      overdueDate: date,
+    } : {}),
+  }))
+  if (!includeStructure) {
+    return tasksRequest
+  }
+  const [day, structuresResponse, templatesResponse] = await Promise.all([
+    tasksRequest,
+    api.get('/api/day-structures', { signal }),
+    api.get('/api/day-structures/templates', { signal }),
+  ])
+  return {
+    activeDayStructure: toDayStructure(structuresResponse.data.active_day_structure),
+    ...day,
+    dayStructures: structuresResponse.data.day_structures.map(toDayStructure),
+    rhythmTemplates: Object.entries(templatesResponse.data).map(([key, template]) => ({
+      key,
+      name: template.name,
+      chunks: template.chunks.map((chunk) => ({ name: chunk.name, startTime: chunk.start_time ?? '', endTime: chunk.end_time ?? '' })),
+    })),
+  }
+}

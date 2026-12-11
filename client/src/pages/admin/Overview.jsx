@@ -69,7 +69,7 @@ export default function Overview() {
       <RegistrationChart registrations={registrations} />
 
       <section aria-labelledby="recent-users-title" className="mt-6 overflow-hidden rounded-xl border border-[var(--admin-line)] bg-[var(--admin-surface)]">
-        <h2 id="recent-users-title" className="m-0! px-3 py-4 font-serif! text-xl! text-inherit! sm:px-5">
+        <h2 id="recent-users-title" className="m-0! px-3 py-4 text-xl! text-inherit! sm:px-5">
           Recent users
         </h2>
         <div className="admin-record-scroll" role="region" aria-labelledby="recent-users-title" tabIndex={0}>

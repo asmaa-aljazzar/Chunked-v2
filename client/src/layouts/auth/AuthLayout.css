@@ -83,7 +83,9 @@
 }
 
 .chunked-auth__brand {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-bottom: 1rem;
   color: var(--sage);
   font-size: 0.75rem;
@@ -95,7 +97,7 @@
 .chunked-auth__panel h1 {
   margin: 0 0 1.5rem;
   color: inherit;
-  font: 400 clamp(2.5rem, 5.5vw, 4.5rem)/0.98 Georgia, serif;
+  font: 400 clamp(2.5rem, 5.5vw, 4.5rem)/0.98 var(--sans);
   letter-spacing: -0.055em;
 }
 
@@ -111,10 +113,12 @@
   border-radius: 999px;
   font-size: 0.875rem;
   font-weight: 600;
+  color: var(--cream);
 }
 
-.chunked-auth__panel a:hover {
-  background: #fffdf81a;
+.chunked-auth__panel a:is(:hover, :focus-visible) {
+  background: var(--sage);
+  color: var(--ink);
 }
 
 .chunked-auth__fields {
@@ -125,7 +129,33 @@
 
 .chunked-auth__fields h2 {
   color: var(--ink);
-  font: 400 2.25rem/1.05 Georgia, serif;
+  font: 400 2.25rem/1.05 var(--sans);
+}
+
+.chunked-auth__password-group {
+  position: relative;
+}
+
+.chunked-auth__password-rules {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 0;
+  bottom: calc(100% + 0.45rem);
+  display: none;
+  width: min(100%, 13rem);
+  margin: 0;
+  pointer-events: none;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.75rem;
+  box-shadow: 0 0.75rem 1.5rem #142f2833;
+}
+
+.chunked-auth__password-group:focus-within .chunked-auth__password-rules {
+  display: block;
 }
 
 .chunked-auth__input {
@@ -148,13 +178,22 @@
   cursor: pointer;
 }
 
-.chunked-auth__submit:hover {
+.chunked-auth__submit:not(:disabled):is(:hover, :focus-visible) {
   background: var(--ink);
+  color: var(--paper);
 }
 
 .chunked-auth :is(a, button, input):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
+}
+
+.chunked-auth .chunked-auth__submit:focus-visible {
+  outline-color: var(--forest);
+}
+
+.chunked-auth__panel a:focus-visible {
+  outline-color: var(--sage);
 }
 
 @media (max-width: 43rem) {

@@ -95,7 +95,7 @@ export default function Plans() {
 
       <div className="admin-plan-columns grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <section className={panelClass + " admin-fill-panel"}>
-          <h2 id="saved-plans-heading" className="m-0! mb-4! font-serif! text-xl! text-inherit!">
+          <h2 id="saved-plans-heading" className="m-0! mb-4! text-xl! text-inherit!">
             Saved plans
           </h2>
 
@@ -154,7 +154,7 @@ export default function Plans() {
         </section>
 
         <section className={panelClass}>
-          <h2 className="m-0! mb-4! font-serif! text-xl! text-inherit!">
+          <h2 className="m-0! mb-4! text-xl! text-inherit!">
             Create a plan
           </h2>
 
@@ -182,7 +182,7 @@ export default function Plans() {
       >
         {editingPlan && (
           <>
-            <h2 id="edit-plan-title" className="m-0! mb-4! font-serif! text-2xl! text-inherit!">
+            <h2 id="edit-plan-title" className="m-0! mb-4! text-2xl! text-inherit!">
               Edit plan
             </h2>
 
