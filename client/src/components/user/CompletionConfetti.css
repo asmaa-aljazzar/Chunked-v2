@@ -1,0 +1,50 @@
+.habit-celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.habit-celebration-paper {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: .3rem;
+  height: .45rem;
+  background: var(--piece-color);
+  border-radius: 1px;
+  animation: habit-paper-burst var(--duration) var(--delay) ease-out both;
+}
+.habit-celebration-large .habit-celebration-paper {
+  width: .5rem;
+  height: .64rem;
+  background: linear-gradient(135deg, #fff4bd, var(--piece-color) 46%);
+}
+.habit-celebration-paper:nth-child(3n) { width: .24rem; height: .4rem; }
+
+.habit-party-popper {
+  position: absolute;
+  top: 75%;
+  font-size: clamp(1.9rem, 4vw, 3.5rem);
+  animation: habit-popper .9s both;
+}
+.habit-party-popper-left { left: .3rem; }
+.habit-party-popper-right { right: .3rem; scale: -1 1; }
+
+@keyframes habit-paper-burst {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  35% { opacity: 1; transform: translate(calc(var(--dx) * .72), var(--dy)) rotate(calc(var(--rotation) * .5)); }
+  76% { opacity: .9; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--fall)) rotate(var(--rotation)); }
+}
+
+@keyframes habit-popper {
+  0% { opacity: 0; transform: translateY(1rem) scale(.7); }
+  30% { opacity: 1; transform: translateY(-.5rem) scale(1.15); }
+  100% { opacity: 0; transform: translateY(.15rem) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .habit-celebration-motion { display: none; }
+}

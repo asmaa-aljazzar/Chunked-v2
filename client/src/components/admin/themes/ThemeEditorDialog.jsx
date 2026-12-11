@@ -26,7 +26,7 @@ export default function ThemeEditorDialog({
       busy={isCreating}
     >
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 id="theme-editor-heading" className="m-0! font-serif! text-xl! text-inherit!">
+        <h2 id="theme-editor-heading" className="m-0! text-xl! text-inherit!">
           {isEditing ? 'Edit theme' : 'Add theme'}
         </h2>
 

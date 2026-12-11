@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PasswordInput from '../../components/auth/PasswordInput'
 
-export default function Login({ submitAuth, isSubmitting }) {
+export default function Login({ submitAuth, isSubmitting, emailMascot }) {
   const inputClass = 'chunked-auth__input';
 
   const [errors, setErrors] = useState({});
@@ -29,7 +29,10 @@ export default function Login({ submitAuth, isSubmitting }) {
 
         <label className="block">
           Email
-          <input className={inputClass} name="email" type="email" autoComplete="email" required />
+          <span className="relative block">
+            <input className={inputClass} name="email" type="email" autoComplete="email" required />
+            {emailMascot}
+          </span>
           {/* [?.] means optional chaining => get item 0 if the array exists.  */}
           {errors.email?.[0] && (
             <p role="alert" className="text-sm text-red-600">{errors.email[0]}</p>

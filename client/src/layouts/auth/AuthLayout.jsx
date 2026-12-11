@@ -1,26 +1,37 @@
+import { cloneElement, useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import Logo from '../../components/ui/Logo'
+import SproutMascot from '../../components/user/SproutMascot'
 import './AuthLayout.css'
 
 export default function AuthLayout({ login, register }) {
   const { pathname } = useLocation()
   const isLogin = pathname === '/login'
   const nextPath = isLogin ? '/register' : '/login'
+  const [focusedField, setFocusedField] = useState(null)
+  const field = focusedField?.path === pathname ? focusedField.kind : null
+  const emailMascot = <SproutMascot className="chunked-auth__sprout" mood={field === 'password' ? 'sleep' : 'idle'} gaze={field === 'text' ? -1 : 0} />
 
   return (
     <main className="chunked-auth">
       <div className="chunked-auth__card" data-mode={isLogin ? 'login' : 'register'}>
-        <div className="chunked-auth__forms">
+        <div className="chunked-auth__forms" onFocus={(event) => {
+          if (event.target.tagName === 'INPUT') {
+            const kind = event.target.name.startsWith('password') ? 'password' : 'text'
+            setFocusedField({ kind, path: pathname })
+          }
+        }} onBlur={() => setFocusedField(null)}>
           <div className="chunked-auth__form" inert={!isLogin} aria-hidden={!isLogin}>
-            {login}
+            {isLogin ? cloneElement(login, { emailMascot }) : login}
           </div>
           <div className="chunked-auth__form" inert={isLogin} aria-hidden={isLogin}>
-            {register}
+            {isLogin ? register : cloneElement(register, { emailMascot })}
           </div>
         </div>
 
         <aside className="chunked-auth__panel">
           <div className="chunked-auth__panel-content">
-            <span className="chunked-auth__brand">Chunked</span>
+            <span className="chunked-auth__brand"><Logo size={40} />Chunked</span>
             <h1>One chunk at a time.</h1>
             <p>{isLogin ? 'New to Chunked?' : 'Already have an account?'}</p>
             <Link to={nextPath}>

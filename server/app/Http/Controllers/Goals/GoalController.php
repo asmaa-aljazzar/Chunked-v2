@@ -3,48 +3,45 @@
 namespace App\Http\Controllers\Goals;
 
 use App\Http\Controllers\Controller;
-use App\Models\Goal;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class GoalController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request)
     {
-        //
+        return response()->json(['goals' => $request->user()->goals()
+            ->with(['tasks' => fn ($query) => $query->with('chunk')->orderByDesc('planned_date')->orderBy('id')])
+            ->latest()->get()]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        //
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $goal = $request->user()->goals()->create($data);
+        return response()->json($goal->load('tasks'), 201);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Goal $goal)
+    public function update(Request $request, string $goal)
     {
-        //
-    }
+        $data = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:120'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'completed_at' => ['sometimes', 'nullable', 'date'],
+            'is_archive' => ['sometimes', 'boolean'],
+        ]);
+        return DB::transaction(function () use ($request, $goal, $data) {
+            $model = $request->user()->goals()->lockForUpdate()->findOrFail($goal);
+            $wasComplete = $model->completed_at !== null;
+            $model->update($data);
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Goal $goal)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Goal $goal)
-    {
-        //
+            return response()->json([
+                ...$model->load(['tasks.chunk'])->toArray(),
+                'completed_now' => ! $wasComplete && $model->completed_at !== null,
+            ]);
+        });
     }
 }

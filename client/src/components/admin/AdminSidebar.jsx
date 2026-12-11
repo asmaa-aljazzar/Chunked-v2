@@ -1,8 +1,11 @@
-import { useContext, useState } from 'react'
-import AuthSessionContext from '../auth/AuthSessionContext'
+import { useState } from 'react'
+import AiUsageIndicator from '../ui/AiUsageIndicator'
+import { useDispatch } from 'react-redux'
 import { Link, useNavigate } from 'react-router'
 import api from '../../api'
+import { clearSessionUser } from '../../features/auth/authSlice'
 import AdminIcon from './AdminIcon'
+import Logo from '../ui/Logo'
 
 const navigation = [
   {
@@ -57,9 +60,9 @@ export default function AdminSidebar({ activePage, collapsed, onToggle }) {
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
 
   const navigate = useNavigate()
+  const dispatch = useDispatch()
   const [signOutError, setSignOutError] = useState('')
   const [isSigningOut, setIsSigningOut] = useState(false)
-  const { setSessionUser } = useContext(AuthSessionContext)
 
   async function handleSignOut() {
     setSignOutError('')
@@ -68,7 +71,7 @@ export default function AdminSidebar({ activePage, collapsed, onToggle }) {
     try {
       await api.get('/sanctum/csrf-cookie')
       await api.post('/logout')
-      setSessionUser(null)
+      dispatch(clearSessionUser())
       navigate('/login', { replace: true })
     } catch {
       setSignOutError('Could not sign out. Try again.')
@@ -83,11 +86,9 @@ export default function AdminSidebar({ activePage, collapsed, onToggle }) {
         className={`flex min-h-18 shrink-0 items-center gap-2 border-b border-[var(--admin-sidebar-line)] ${collapsed ? 'flex-col justify-center px-1 py-3' : 'px-3'
           }`}
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--admin-gold)] text-[#243b30]">
-          <AdminIcon name="brand" />
-        </span>
+        <Logo size={32} />
 
-        <span className={collapsed ? 'sr-only' : 'min-w-0 flex-1 font-serif text-sm leading-tight sm:text-lg'}>
+        <span className={collapsed ? 'sr-only' : 'min-w-0 flex-1 text-sm leading-tight sm:text-lg'}>
           Chunked Admin
         </span>
 
@@ -127,6 +128,7 @@ export default function AdminSidebar({ activePage, collapsed, onToggle }) {
       </nav>
 
       <div className="shrink-0 border-t border-[var(--admin-sidebar-line)] p-2">
+        <AiUsageIndicator dark compact={collapsed} />
         <button
           type="button"
           onClick={handleSignOut}

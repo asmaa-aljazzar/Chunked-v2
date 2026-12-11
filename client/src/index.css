@@ -1,4 +1,5 @@
 :root {
+  --primary: #3f6e5d;
   --text: #6b6375;
   --text-h: #08060d;
   --bg: #fff;
@@ -11,8 +12,8 @@
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'DM Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: var(--sans);
   --mono: ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);
@@ -52,6 +53,14 @@
 
 body {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Long values must not increase a form control's width beyond its container. */
+:where(input, textarea, select) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 #root {
@@ -66,14 +75,29 @@ body {
   box-sizing: border-box;
 }
 
-h1,
-h2 {
+#root:has(.chunked-user-shell) {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  display: block;
+  border: 0;
+  text-align: left;
+}
+
+body:has(.chunked-user-shell) {
+  background: #f6f5eb;
+  color: #253a30;
+}
+
+#root:not(:has(.chunked-user-shell, .chunked-auth)) h1,
+#root:not(:has(.chunked-user-shell, .chunked-auth)) h2 {
   font-family: var(--heading);
   font-weight: 500;
   color: var(--text-h);
 }
 
-h1 {
+#root:not(:has(.chunked-user-shell, .chunked-auth)) h1 {
   font-size: 56px;
   letter-spacing: -1.68px;
   margin: 32px 0;
@@ -82,7 +106,7 @@ h1 {
     margin: 20px 0;
   }
 }
-h2 {
+#root:not(:has(.chunked-user-shell, .chunked-auth)) h2 {
   font-size: 24px;
   line-height: 118%;
   letter-spacing: -0.24px;
@@ -91,19 +115,19 @@ h2 {
     font-size: 20px;
   }
 }
-p {
+#root:not(:has(.chunked-user-shell)) p {
   margin: 0;
 }
 
-code,
-.counter {
+#root:not(:has(.chunked-user-shell)) code,
+#root:not(:has(.chunked-user-shell)) .counter {
   font-family: var(--mono);
   display: inline-flex;
   border-radius: 4px;
   color: var(--text-h);
 }
 
-code {
+#root:not(:has(.chunked-user-shell)) code {
   font-size: 15px;
   line-height: 135%;
   padding: 4px 8px;

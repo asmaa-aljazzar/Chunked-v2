@@ -1,0 +1,21 @@
+.streak-flame :is(.streak-flame-outer, .streak-flame-inner) {
+  transform-box: view-box;
+  transform-origin: 12px 22px;
+  animation: streak-flicker 1.25s ease-in-out infinite alternate;
+}
+
+.streak-flame .streak-flame-inner {
+  animation-duration: .8s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes streak-flicker {
+  0% { transform: scale(.96, .94) skewX(-4deg); }
+  42% { transform: scale(1, 1.02) skewX(3deg); }
+  68% { transform: scale(.98, .96) skewX(-2deg); }
+  100% { transform: scale(1.03, 1.04) skewX(4deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streak-flame :is(.streak-flame-outer, .streak-flame-inner) { animation: none; }
+}

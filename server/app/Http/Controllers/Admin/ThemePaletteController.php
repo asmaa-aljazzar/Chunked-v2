@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Services\AiUsageService;
 
 class ThemePaletteController extends Controller
 {
@@ -34,6 +35,7 @@ class ThemePaletteController extends Controller
             . 'Return a JSON object with exactly these keys: primary, background, surface, text, accent. '
             . 'Use six-digit hex colors like #245747. Make text easy to read on both background and surface.';
 
+        $usage = app(AiUsageService::class)->consume($request->user());
         try {
             $response = Http::timeout(20)
                 ->withHeaders(['x-goog-api-key' => $key])
@@ -74,6 +76,6 @@ class ThemePaletteController extends Controller
         }
 
 
-        return response()->json(['colors' => $colors]);
+        return response()->json(['colors' => $colors, 'usage' => $usage]);
     }
 }
