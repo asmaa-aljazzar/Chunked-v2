@@ -9,7 +9,7 @@ class HabitCompletion extends Model
 {
     protected function casts(): array
     {
-        return ['completed_on' => 'date'];
+        return ['completed_on' => 'date:Y-m-d', 'completed_count' => 'float', 'target_count' => 'float'];
     }
 
     public function habit(): BelongsTo { return $this->belongsTo(Habit::class); }
