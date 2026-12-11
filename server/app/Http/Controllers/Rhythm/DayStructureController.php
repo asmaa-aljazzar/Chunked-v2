@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use App\Support\ChunkTimes;
 
 class DayStructureController extends Controller
 {
@@ -25,9 +26,14 @@ class DayStructureController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        $structures = $user->day_structures()
+            ->with(['chunks' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
+            ->get();
+        $active = $structures->firstWhere('id', $user->active_day_structure_id);
 
         return response()->json([
-            'day_structures' => $user->day_structures()->get(),
+            'day_structures' => $structures,
+            'active_day_structure' => $active,
             'active_day_structure_id' => $user->active_day_structure_id,
         ]);
     }
@@ -42,7 +48,10 @@ class DayStructureController extends Controller
             'chunks' => ['required', 'array', 'list', 'min:1'],
             // [*] means every item
             'chunks.*.name' => ['required', 'string', 'max:255'],
+            'chunks.*.start_time' => ['nullable', 'date_format:H:i'],
+            'chunks.*.end_time' => ['nullable', 'date_format:H:i'],
         ]);
+        ChunkTimes::validate($data['chunks']);
 
         $user = $request->user();
 
@@ -58,6 +67,8 @@ class DayStructureController extends Controller
             foreach ($data['chunks'] as $index => $chunkData) {
                 $rhythm->chunks()->create([
                     'name' => $chunkData['name'],
+                    'start_time' => $chunkData['start_time'] ?? null,
+                    'end_time' => $chunkData['end_time'] ?? null,
                     'sort_order' => $index + 1,
                 ]);
             }
@@ -151,6 +162,7 @@ class DayStructureController extends Controller
 
         // {'template_key': 'school'}
         $template = $templates[$data['template_key']];
+        ChunkTimes::validate(array_values($template['chunks']));
 
         // use (...) lets the function access variables created outside it.
         $user = $request->user();
