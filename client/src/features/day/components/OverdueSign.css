@@ -1,0 +1,94 @@
+.overdue-sign {
+  color: #fff3de;
+}
+
+.overdue-sign__drop,
+.overdue-sign__hanger {
+  transform-origin: 50% 0;
+}
+
+.overdue-sign__hanger {
+  position: relative;
+  padding-top: 19px;
+}
+
+.overdue-sign__ropes {
+  position: absolute;
+  inset: 0 24px auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.overdue-sign__ropes span {
+  position: relative;
+  width: 5px;
+  height: 23px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(145deg, #7b512d 0 1px, #d3af7e 1px 3px, #ad8255 3px 5px);
+  box-shadow: 1px 0 1px #38201355;
+}
+
+.overdue-sign__ropes span::after {
+  position: absolute;
+  inset: auto -2px -1px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a77c50;
+  box-shadow: inset 0 1px #e1ba8a, 0 1px 2px #382013;
+  content: '';
+}
+
+.overdue-sign__board {
+  border: 1px solid #624025;
+  border-radius: 7px 8px 6px 9px;
+  padding: 4px;
+  background:
+    radial-gradient(ellipse at 16% 100%, #492a1a80, transparent 62%),
+    repeating-linear-gradient(177deg, #351d111f 0 1px, transparent 2px 5px, #f8d4a01d 6px, transparent 8px),
+    linear-gradient(115deg, #865637, #74492e 69%, #694128);
+  box-shadow: inset 0 1px #e3af7959, inset 0 -2px #46291b66, 0 3px 5px #3b221c33;
+}
+
+.chunked-user-shell .overdue-sign button:focus-visible {
+  outline: 2px solid #fff3de;
+  outline-offset: -3px;
+}
+
+@property --overdue-swing {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overdue-sign__drop {
+    animation: overdue-sign-drop 1450ms both;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .overdue-sign__hanger {
+    animation: overdue-sign-sway 1600ms ease-in-out infinite;
+    transition: --overdue-swing 280ms ease;
+  }
+
+  .overdue-sign:hover .overdue-sign__hanger {
+    --overdue-swing: 4deg;
+  }
+}
+
+@keyframes overdue-sign-drop {
+  0% { transform: translateY(-50px); opacity: 0; animation-timing-function: ease-in; }
+  25% { transform: translateY(3px); opacity: 1; animation-timing-function: ease-out; }
+  43% { transform: rotate(-7deg); animation-timing-function: ease-in-out; }
+  63% { transform: rotate(5deg); animation-timing-function: ease-in-out; }
+  79% { transform: rotate(-2.5deg); animation-timing-function: ease-in-out; }
+  92% { transform: rotate(1deg); animation-timing-function: ease-out; }
+  100% { transform: rotate(0); }
+}
+
+@keyframes overdue-sign-sway {
+  0%, 100% { rotate: calc(-1 * var(--overdue-swing, 0deg)); }
+  50% { rotate: var(--overdue-swing, 0deg); }
+}

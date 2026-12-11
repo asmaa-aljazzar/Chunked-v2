@@ -1,0 +1,4 @@
+/* Keep the native task scrollbar above the bottom glass footer. */
+.task-list-scroll::-webkit-scrollbar-track {
+  margin-bottom: 4rem;
+}
