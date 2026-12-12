@@ -19,7 +19,7 @@ export default function Goals() {
   const filtered = filterGoals(active, filters)
   return <section aria-label="Active goals">
     <GoalFilters value={filters} onChange={setFilters} count={filtered.length} />
-    {filtered.length ? <GoalCards key={`${JSON.stringify(filters)}-${context.listVersion}`} goals={filtered} context={context} /> : <div className="rounded-[22px] border border-dashed border-soft px-5 py-7 text-center"><h2 className="m-0 text-sm font-semibold">{active.length ? 'No goals match these filters.' : 'No active goals.'}</h2><p className="mt-2 text-xs text-muted">{active.length ? 'Try a different search or clear your filters.' : ''}</p><button type="button" onClick={active.length ? () => setFilters({ ...defaultFilters }) : context.onAdd} className="min-h-10 rounded-xl px-4 text-xs font-semibold text-[#3f6e5d] hover:bg-[#edf2e9]">{active.length ? 'Clear filters' : 'Add goal'}</button></div>}
+    {filtered.length ? <GoalCards key={`${JSON.stringify(filters)}-${context.listVersion}`} goals={filtered} context={context} /> : <div className="rounded-[22px] border border-dashed border-soft px-5 py-7 text-center"><h2 className="m-0 text-sm font-semibold">{active.length ? 'No goals match these filters.' : 'No active goals.'}</h2><p className="mt-2 text-xs text-muted">{active.length ? 'Try a different search or clear your filters.' : ''}</p><button type="button" onClick={active.length ? () => setFilters({ ...defaultFilters }) : context.onAdd} className="min-h-10 rounded-xl px-4 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--theme-tint)]">{active.length ? 'Clear filters' : 'Add goal'}</button></div>}
   </section>
 }
 
