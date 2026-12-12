@@ -1,5 +1,5 @@
 import Icon from '../../components/ui/Icon'
-import { localHabitSymbol } from './habitTracking'
+import { isStreakSymbol, localHabitSymbol } from './habitTracking'
 import { emojiAnimations } from './notoEmoji'
 import './habits.css'
 
@@ -9,7 +9,7 @@ const icons = {
 }
 
 export default function HabitSymbol({ symbol, title, animated = false }) {
-  const value = symbol ?? localHabitSymbol(title ?? '')
+  const value = symbol && !isStreakSymbol(symbol) ? symbol : localHabitSymbol(title ?? '')
   const animation = animated && emojiAnimations.get(value)
   return <span aria-hidden="true" data-icon={icons[value] ? value : undefined}
     className={`habit-symbol inline-grid size-8 shrink-0 place-items-center rounded-lg ${animated && !animation ? 'habit-symbol-animated' : ''}`}>

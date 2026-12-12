@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router'
 import Icon from '../../components/ui/Icon'
+import PageLoading from '../../components/ui/PageLoading'
 import DayTaskReviewDialog from './components/DayTaskReviewDialog'
 import { readDateKey } from './dayData'
 import { clearDayMutationError, fetchDay, reviewDayTasks } from './daySlice'
@@ -29,7 +30,7 @@ export default function OverdueTasks() {
     <Link to="/day?review=overdue" className="mb-4 inline-flex items-center gap-1 rounded-full border border-soft px-3 py-2 text-xs no-underline hover:bg-current/5">
       <Icon name="left" size={14} />Back to Day
     </Link>
-    {tasksStatus === 'failed' && <p role="alert" className="mb-3 text-sm text-[#a34f43]">{error}{' '}
+    {tasksStatus === 'failed' && <p role="alert" className="mb-3 text-sm text-[var(--theme-danger)]">{error}{' '}
       <button type="button" onClick={() => dispatch(fetchDay(today))} className="underline">Retry</button>
     </p>}
     {ready ? <DayTaskReviewDialog
@@ -44,6 +45,6 @@ export default function OverdueTasks() {
       onApply={async (changes) => reviewDayTasks.fulfilled.match(await dispatch(reviewDayTasks(changes)))}
       saving={saving}
       error={mutationError}
-    /> : tasksStatus !== 'failed' && <p role="status" className="text-sm text-muted">Loading overdue tasks…</p>}
+    /> : tasksStatus !== 'failed' && <PageLoading label="Loading overdue tasks" compact />}
   </div>
 }

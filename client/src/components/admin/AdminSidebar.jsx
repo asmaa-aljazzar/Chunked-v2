@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import AiUsageIndicator from '../ui/AiUsageIndicator'
 import { useDispatch } from 'react-redux'
 import { Link, useNavigate } from 'react-router'
 import api from '../../api'
@@ -128,7 +127,6 @@ export default function AdminSidebar({ activePage, collapsed, onToggle }) {
       </nav>
 
       <div className="shrink-0 border-t border-[var(--admin-sidebar-line)] p-2">
-        <AiUsageIndicator dark compact={collapsed} />
         <button
           type="button"
           onClick={handleSignOut}

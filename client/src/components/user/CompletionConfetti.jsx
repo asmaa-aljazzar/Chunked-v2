@@ -1,13 +1,25 @@
 import { createPortal } from 'react-dom'
 import './CompletionConfetti.css'
 
-const colors = ['#52755b', '#e6a848', '#d68370', '#50888d', '#8b79a6', '#a7b878', '#e9c875']
-const gold = ['#ba7519', '#cf8d23', '#ebb53d', '#ffd471', '#f5bd4d', '#ffecae']
+const colors = [
+  'var(--primary)',
+  'var(--theme-accent)',
+  'var(--theme-ink)',
+  'color-mix(in srgb, var(--primary) 72%, var(--theme-accent))',
+  'color-mix(in srgb, var(--theme-accent) 68%, var(--theme-surface))',
+  'color-mix(in srgb, var(--primary) 62%, var(--theme-surface))',
+]
+const goalColors = [
+  'var(--theme-accent)',
+  'var(--primary)',
+  'color-mix(in srgb, var(--theme-accent) 72%, var(--primary))',
+  'color-mix(in srgb, var(--theme-accent) 58%, var(--theme-surface))',
+]
 
 export default function CompletionConfetti({ celebration }) {
   if (!celebration) return null
-  const { large, x, y, label } = celebration
-  const palette = large ? gold : colors
+  const { kind, large, x, y, label } = celebration
+  const palette = kind === 'goal' ? goalColors : colors
   const pieces = Array.from({ length: large ? 72 : 12 }, (_, index) => {
     const side = index % 2 ? 1 : -1
     return {

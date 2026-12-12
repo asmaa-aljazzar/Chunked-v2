@@ -15,6 +15,7 @@ class GoalTaskSuggestionController extends Controller
             'goal_id' => ['nullable', 'integer', Rule::exists('goals', 'id')->where('user_id', $request->user()->id)->where('is_archive', 0)->whereNull('completed_at')],
             'planned_date' => ['required', 'date_format:Y-m-d'],
             'chunk_id' => ['present', 'nullable', 'integer'],
+            'work_text' => ['required', 'string', 'min:10', 'max:4000'],
         ]);
 
         return response()->json($service->suggest($request->user(), $data));

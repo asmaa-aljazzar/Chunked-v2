@@ -1,3 +1,24 @@
+.streak-flame-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.streak-flame-burst {
+  animation: streak-flame-pop 820ms cubic-bezier(.2, .8, .25, 1) both;
+}
+
+.streak-flame-burst::after {
+  position: absolute;
+  inset: -35%;
+  border-radius: 999px;
+  background: radial-gradient(circle, #FDE68A 0, #F9731680 35%, transparent 70%);
+  content: '';
+  opacity: 0;
+  animation: streak-flame-shine 820ms ease-out both;
+  pointer-events: none;
+}
+
 .streak-flame :is(.streak-flame-outer, .streak-flame-inner) {
   transform-box: view-box;
   transform-origin: 12px 22px;
@@ -16,6 +37,20 @@
   100% { transform: scale(1.03, 1.04) skewX(4deg); }
 }
 
+@keyframes streak-flame-pop {
+  0%, 100% { transform: scale(1); }
+  22% { transform: scale(1.75) translateY(-2px); }
+  48% { transform: scale(1.35) translateY(-1px); }
+  70% { transform: scale(1.55); }
+}
+
+@keyframes streak-flame-shine {
+  0%, 55% { opacity: 0; transform: scale(.65); }
+  72% { opacity: .9; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .streak-flame :is(.streak-flame-outer, .streak-flame-inner) { animation: none; }
+  .streak-flame-burst, .streak-flame-burst::after { animation: none; }
 }

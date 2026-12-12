@@ -14,6 +14,18 @@ class AiUsageService
         if (! in_array($timezone, timezone_identifiers_list(), true)) $timezone = 'Asia/Amman';
         $now = now($timezone);
         $date = $now->toDateString();
+        if ($user->role === 'admin') {
+            return [
+                'limit' => null,
+                'used' => 0,
+                'remaining' => null,
+                'unlimited' => true,
+                'usage_date' => $date,
+                'timezone' => $timezone,
+                'resets_at' => $now->copy()->addDay()->startOfDay()->toIso8601String(),
+            ];
+        }
+
         $limit = max(0, (int) config('services.gemini.daily_limit', 5));
         $used = (int) DB::table('ai_daily_usages')->where('user_id', $user->id)->where('usage_date', $date)->value('requests_count');
 
@@ -21,6 +33,7 @@ class AiUsageService
             'limit' => $limit,
             'used' => $used,
             'remaining' => max(0, $limit - $used),
+            'unlimited' => false,
             'usage_date' => $date,
             'timezone' => $timezone,
             'resets_at' => $now->copy()->addDay()->startOfDay()->toIso8601String(),
@@ -32,6 +45,8 @@ class AiUsageService
     public function consume(User $user): array
     {
         $usage = $this->status($user);
+        if ($usage['unlimited']) return $usage;
+
         DB::table('ai_daily_usages')->insertOrIgnore([
             'user_id' => $user->id, 'usage_date' => $usage['usage_date'],
             'requests_count' => 0, 'created_at' => now(), 'updated_at' => now(),

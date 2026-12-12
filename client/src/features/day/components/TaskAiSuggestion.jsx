@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import api from '../../../api'
 import Skeleton from '../../../components/ui/Skeleton'
@@ -9,7 +9,9 @@ export default function TaskAiSuggestion({ task, chunks, onApply, isSaving = fal
   const [requestError, setRequestError] = useState(null)
   const [pendingSignature, setPendingSignature] = useState(null)
   const { usage } = useSelector((state) => state.aiUsage)
+  const isPremium = useSelector((state) => Boolean(state.auth.user?.is_premium))
   const requestRef = useRef(null)
+  const autoRequested = useRef(null)
   // Keep the advice visible while the user creates its suggested next steps.
   const signature = JSON.stringify({ task, chunks })
   const busy = pendingSignature === signature
@@ -19,11 +21,12 @@ export default function TaskAiSuggestion({ task, chunks, onApply, isSaving = fal
   const chunkName = suggestion?.chunk_id == null ? 'Unassigned' : chunks.find((chunk) => String(chunk.id) === String(suggestion.chunk_id))?.name
   const dailyLimitReached = usage?.remaining === 0
   const ready = Boolean(task.title?.trim()) && !isSaving && !dailyLimitReached
+  const signatureIsLarge = task.title?.trim().split(/\s+/).length >= 7 || (task.description?.trim().length ?? 0) >= 180
 
   // Changing the draft invalidates old advice and cancels its pending request.
   useEffect(() => () => requestRef.current?.abort(), [signature])
 
-  async function requestSuggestion() {
+  const requestSuggestion = useCallback(async () => {
     if (!ready || busy) return
     requestRef.current?.abort()
     const controller = new AbortController()
@@ -58,21 +61,32 @@ export default function TaskAiSuggestion({ task, chunks, onApply, isSaving = fal
     } finally {
       if (requestRef.current === controller) setPendingSignature(null)
     }
-  }
+  }, [ready, busy, signature, task])
+
+  useEffect(() => {
+    if (!draft || !isPremium || !ready || busy || currentResult || autoRequested.current === signature) return undefined
+    const timer = window.setTimeout(() => {
+      if (autoRequested.current === signature) return
+      autoRequested.current = signature
+      requestSuggestion()
+    }, 800)
+    return () => window.clearTimeout(timer)
+  }, [draft, isPremium, ready, busy, currentResult, signature, requestSuggestion])
 
   return (
-    <section aria-label="AI task suggestion" className="@container mt-5 min-w-0 rounded-2xl border border-[#c8d6c6] bg-[#edf2e9] p-4 [overflow-wrap:anywhere]">
+    <section aria-label="AI task suggestion" className="@container mt-5 mb-3 min-w-0 rounded-2xl border border-[var(--theme-control-border)] bg-[var(--theme-tint)] p-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 className="m-0 text-sm font-semibold text-[#345a47]">Suggest with AI</h3>{usage && <span aria-live="polite" className="mt-1 inline-block rounded-full bg-[#fffefb] px-2 py-1 text-[10px] font-medium tabular-nums text-[#52755b]">{usage.remaining}/{usage.limit} left today · App-wide</span>}</div>
-        <button type="button" onClick={requestSuggestion} disabled={!ready || busy} className="min-h-10 rounded-xl border border-[#a8b7a5] bg-[#fffefb] px-3 text-xs font-semibold text-[#345a47] hover:bg-[#e3ece2] disabled:opacity-50">
-          {busy ? 'Thinking…' : suggestion ? 'Refresh suggestion' : 'Get suggestion'}
+        <div><h3 className="m-0 text-sm font-semibold text-[var(--theme-ink)]">Suggest with AI</h3>{usage && <span aria-live="polite" className="mt-1 inline-block rounded-full bg-[var(--theme-surface)] px-2 py-1 text-[10px] font-medium tabular-nums text-[var(--primary)]">{usage.remaining}/{usage.limit} left today · App-wide</span>}</div>
+        <button type="button" onClick={requestSuggestion} disabled={!ready || busy} className="min-h-10 rounded-xl border border-[var(--theme-control-border)] bg-[var(--theme-surface)] px-3 text-xs font-semibold text-[var(--theme-ink)] hover:bg-[var(--theme-tint)] disabled:opacity-50">
+          {busy ? 'Thinking…' : suggestion ? 'Refresh suggestion' : draft && !isPremium && signatureIsLarge ? 'Suggest task split' : isPremium && draft ? 'Suggestion appears automatically' : 'Get suggestion'}
         </button>
       </div>
+      {draft && isPremium && ready && !currentResult && <p className="mt-2 text-[10px] text-muted">We’ll suggest a plan after you pause typing.</p>}
       {usage && <details className="mt-2 text-[10px] text-muted"><summary className="w-fit cursor-pointer">Usage details</summary><p className="mt-1">Resets at midnight ({usage.timezone}). All requests sent to AI count, including failed attempts.</p></details>}
-      {dailyLimitReached && <p className="mt-2 rounded-xl border border-[#d9c9b9] bg-[#f4ece4] p-3 text-xs text-[#604f42]">Daily AI limit reached. You can still add, edit, and organize tasks.</p>}
+      {dailyLimitReached && <p className="mt-2 rounded-xl border border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] p-3 text-xs text-[var(--theme-danger)]">Daily AI limit reached. You can still add, edit, and organize tasks.</p>}
       {!task.title?.trim() && <p className="mt-2 text-xs text-muted">Enter a task title to get a suggestion.</p>}
       {busy && <div role="status" className="mt-4 space-y-3"><span className="sr-only">Reading your task and planning history</span><Skeleton className="h-20 w-full rounded-xl" /><div className="grid gap-3 @sm:grid-cols-2">{[1, 2, 3, 4].map((id) => <Skeleton key={id} className="h-36 w-full rounded-xl" />)}</div></div>}
-      {error && <p role="alert" className="mt-3 text-xs leading-5 text-[#a34f43]">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-xs leading-5 text-[var(--theme-danger)]">{error}</p>}
       {suggestion && <AiSuggestionCards suggestion={suggestion} chunkName={chunkName} history={currentResult.history} task={task} onApply={onApply} isSaving={isSaving} draft={draft} />}
     </section>
   )

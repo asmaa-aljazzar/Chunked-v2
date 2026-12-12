@@ -8,17 +8,6 @@ import AuthLayout from '../../layouts/auth/AuthLayout'
 import Login from './Login'
 import Register from './Register'
 
-function AuthPending() {
-  return (
-    <section className="chunked-auth__fields grid gap-3" role="status">
-      <span className="sr-only">Checking your session</span>
-      <div aria-hidden="true" className="h-9 w-28 rounded-lg bg-current/10" />
-      <div aria-hidden="true" className="h-10 rounded-lg bg-current/5" />
-      <div aria-hidden="true" className="h-10 rounded-lg bg-current/5" />
-    </section>
-  )
-}
-
 export default function AuthPage() {
   const dispatch = useDispatch()
   const { status, user } = useSelector((state) => state.auth)
@@ -33,14 +22,13 @@ export default function AuthPage() {
 
     try {
       await api.get('/sanctum/csrf-cookie')
-      await api.post(path, fields)
+      const { data } = await api.post(path, fields)
 
       if (path === '/register') {
         navigate('/check-inbox', { replace: true })
         return
       }
 
-      const { data } = await api.get('/api/user')
       dispatch(setSessionUser(data))
     } finally {
       submitting.current = false
@@ -48,7 +36,7 @@ export default function AuthPage() {
     }
   }
 
-  if (status === 'checking') return <AuthLayout login={<AuthPending />} register={<AuthPending />} />
+  if (status === 'checking') return <SessionStatus />
   if (status === 'error') return <SessionStatus failed />
   if (user?.role === 'admin') return <Navigate to='/admin' replace />
   if (user && !user.email_verified_at) return <main>Check your inbox to verify your email.</main>

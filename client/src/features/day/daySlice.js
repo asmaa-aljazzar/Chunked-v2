@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { createAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import api from '../../api'
 import { clearSessionUser, setSessionUser } from '../auth/authSlice'
 import { dayRequestError, loadDay, toDayStructure, toTask, toTaskInput } from './dayApi'
@@ -40,6 +40,33 @@ export const setDayTaskCompletion = createAsyncThunk('day/setTaskCompletion', as
 }, { condition: ({ id }, { getState }) => {
   const state = getState().day
   return state.mutationStatus !== 'loading' && !state.pendingCompletions[id]
+} })
+
+const checklistSaves = new Map()
+
+export const setTaskChecklistCompletion = createAsyncThunk('day/setTaskChecklistCompletion', async ({ taskId, itemId, completed }, { signal, rejectWithValue, getState }) => {
+  const userId = getState().auth.user?.id
+  const key = `${userId}:${taskId}`
+  const previous = checklistSaves.get(key)
+  const save = (async () => {
+    await previous?.catch(() => {})
+    signal.throwIfAborted()
+    if (getState().auth.user?.id !== userId) throw new Error('The signed-in account changed.')
+    const { data } = await api.patch(`/api/tasks/${taskId}/checklist/${itemId}`, { completed }, { signal })
+    return toTask(data)
+  })()
+  checklistSaves.set(key, save)
+  try {
+    return await save
+  } catch (error) {
+    return rejectWithValue(dayRequestError(error, 'Could not update this step. Try again.'))
+  } finally {
+    if (checklistSaves.get(key) === save) checklistSaves.delete(key)
+  }
+}, { condition: ({ taskId, itemId }, { getState }) => {
+  const state = getState().day
+  const pending = state.pendingCompletions[taskId]
+  return state.mutationStatus !== 'loading' && (!pending || (pending.steps && !pending.steps[itemId]))
 } })
 
 export const saveDayTask = createAsyncThunk('day/saveTask', async (task, { signal, rejectWithValue }) => {
@@ -131,6 +158,7 @@ const initialState = {
   completionError: null,
   completionsDuringRead: {},
 }
+export const syncGoalDeletedTasks = createAction('day/syncGoalDeletedTasks')
 
 function syncChangedTasks(state, tasks, deletedIds = [], invalidateRead = true) {
   const changedIds = new Set([...deletedIds, ...tasks.map((task) => task.id)])
@@ -215,6 +243,9 @@ const daySlice = createSlice({
         state.tasksStatus = action.meta.aborted ? 'idle' : 'failed'
         state.error = action.meta.aborted ? null : action.payload?.message ?? 'Could not load your day.'
       })
+      .addCase(syncGoalDeletedTasks, (state, action) => {
+        syncChangedTasks(state, action.payload)
+      })
       .addCase(setDayTaskCompletion.pending, (state, action) => {
         const { id, completedAt } = action.meta.arg
         state.pendingCompletions[id] = { completedAt, requestId: action.meta.requestId }
@@ -236,6 +267,20 @@ const daySlice = createSlice({
       .addCase(saveDayTask.fulfilled, (state, action) => {
         if (state.mutationRequestId !== action.meta.requestId) return
         syncChangedTasks(state, [action.payload])
+      })
+      .addCase(setTaskChecklistCompletion.pending, (state, action) => {
+        const { taskId, itemId, completedAt } = action.meta.arg
+        const pending = state.pendingCompletions[taskId] ??= { steps: {} }
+        pending.steps[itemId] = { completedAt, requestId: action.meta.requestId }
+      })
+      .addCase(setTaskChecklistCompletion.fulfilled, (state, action) => {
+        const task = action.payload
+        if (!clearChecklistSave(state, action.meta)) return
+        if (state.requestId) state.completionsDuringRead[task.id] = task
+        syncChangedTasks(state, [mergeCompletion(state, task)], [], false)
+      })
+      .addCase(setTaskChecklistCompletion.rejected, (state, action) => {
+        clearChecklistSave(state, action.meta)
       })
       .addCase(deleteDayTask.fulfilled, (state, action) => {
         if (state.mutationRequestId !== action.meta.requestId) return
@@ -285,9 +330,17 @@ const daySlice = createSlice({
   },
 })
 
+function clearChecklistSave(state, { arg: { taskId, itemId }, requestId }) {
+  const steps = state.pendingCompletions[taskId]?.steps
+  if (steps?.[itemId]?.requestId !== requestId) return false
+  delete steps[itemId]
+  if (!Object.keys(steps).length) delete state.pendingCompletions[taskId]
+  return true
+}
+
 function mergeCompletion(state, task) {
   const existing = state.tasksByDate[task.plannedDate]?.tasks.find(({ id }) => id === task.id)
-  return existing ? { ...existing, completedAt: task.completedAt, pinned: task.pinned } : task
+  return existing ? { ...existing, completedAt: task.completedAt, pinned: task.pinned, checklistItems: task.checklistItems } : task
 }
 
 function syncRhythm(state, rhythm) {

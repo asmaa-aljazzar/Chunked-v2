@@ -9,6 +9,8 @@ const matchingWords = [
 
 export const localHabitSymbol = (title) => matchingWords.find(([, pattern]) => pattern.test(title))?.[0] ?? 'sprout'
 
+export const isStreakSymbol = (symbol) => symbol === '🔥' || symbol === '🔥️'
+
 export function offsetMonth(month, offset) {
   const [year, number] = month.split('-').map(Number)
   return new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 7)
@@ -40,18 +42,19 @@ export function habitOccurs(habit, date) {
 }
 
 export function canLogHabitDate(habit, date) {
-  return habitOccurs(habit, date) || Boolean(habit.starts_on && date === offsetDate(habit.starts_on, -1))
+  const { starts_on: start } = habit
+  return habitOccurs(habit, date) || Boolean(start && date < start && date >= offsetDate(start, -3))
 }
 
 export function habitProgress(habit, date, pending) {
   const entry = habit.completions?.find(({ completed_on }) => completed_on === date)
   const amount = pending?.date === date ? pending.amount : entry?.completed_count
   return { amount: amount ?? 0, target: entry?.target_count ?? habit.daily_target,
-    unit: entry ? entry.unit : habit.unit }
+    unit: entry ? entry.unit : habit.unit, completedWhileFrozen: Boolean(entry?.completed_while_frozen) }
 }
 
 export function habitColors(color) {
-  if (!color) return { '--habit-color': 'var(--primary)', '--habit-ink': 'var(--primary)', '--habit-on-color': 'white' }
+  if (!color) return { '--habit-color': 'var(--primary)', '--habit-ink': 'var(--theme-ink)', '--habit-on-color': 'var(--theme-on-primary)' }
   const channels = color.match(/[0-9a-f]{2}/gi).map((part) => parseInt(part, 16) / 255)
   const luminance = channels.reduce((sum, value, index) => sum + [0.2126, 0.7152, 0.0722][index]
     * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4), 0)

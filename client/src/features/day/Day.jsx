@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useOutletContext, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import Modal from '../../components/ui/Modal'
 import DayChunkSelector from './components/DayChunkSelector'
 import DayDateNavigation from './components/DayDateNavigation'
 import DayHero from './components/DayHero'
-import { DaySprout } from '../../components/user/SproutMascot'
 import DayReminder from './components/DayReminder'
+import { DaySprout } from '../../components/user/SproutMascot'
 import FocusChunkPanel from './components/FocusChunkPanel'
 import TaskDialog from './components/TaskDialog'
 import TaskReviewDialog from './components/TaskReviewDialog'
@@ -17,16 +17,16 @@ import ChunkEditorDialog from './components/ChunkEditorDialog'
 import ChunkSuggestionDialog from './components/ChunkSuggestionDialog'
 import DayRhythmsDialog from './components/DayRhythmsDialog'
 import GoalTaskIdeasDialog from './components/GoalTaskIdeasDialog'
-import { fetchGoals } from '../goals/goalsSlice'
 import { fetchHabits } from '../habits/habitsSlice'
 import { habitOccurs, habitProgress } from '../habits/habitTracking'
 import { localDateKey, readDateKey, shiftedDate } from './dayData'
 import { chunkAtTime } from './chunkTimes'
-import { chooseDayStructure, clearCompletionError, clearDayMutationError, deleteDayRhythm, deleteDayTask, fetchDay, reviewDayTasks, saveDayTask, saveDayChunks, selectCachedDay, setDayTaskCompletion } from './daySlice'
+import { chooseDayStructure, clearCompletionError, clearDayMutationError, deleteDayRhythm, deleteDayTask, fetchDay, reviewDayTasks, saveDayTask, saveDayChunks, selectCachedDay, setDayTaskCompletion, setTaskChecklistCompletion } from './daySlice'
 import useCurrentChunk from './hooks/useCurrentChunk'
 
 const empty = []
 const unassignedChunk = 'unassigned'
+const allTasksView = 'all'
 const reviewButton = 'rounded-full border border-soft px-3 py-1.5 text-xs hover:bg-current/5'
 
 function scheduledHabitChunk(habit, chunks) {
@@ -47,6 +47,7 @@ function readDismissal(key) {
 export default function Day() {
   const dispatch = useDispatch()
   const store = useStore()
+  const { celebrateActivity, celebrateTask, celebrateDay, playSound, activity, navPosition = 'sidebar' } = useOutletContext()
   const { activeDayStructure, dayStructures, rhythmTemplates, tasks, overdueDate, overdueTasks, unscheduledTasks, loadedDate, initialized, tasksStatus, error, mutationStatus, mutationError, pendingCompletions, completionError } = useSelector((state) => state.day)
   const userId = useSelector((state) => state.auth.user?.id)
   const dismissalKey = `chunked:overdue-dismissal:${userId}`
@@ -80,12 +81,13 @@ export default function Day() {
     template.key === editingRhythm.type || (editingRhythm.type === 'custom' && template.name === editingRhythm.name))
   const [ideaDestination, setIdeaDestination] = useState(null)
   const [celebration, setCelebration] = useState(null)
+  const [shiningTaskId, setShiningTaskId] = useState(null)
+  const shineTimer = useRef(null)
   const [sproutReaction, setSproutReaction] = useState(null)
   const [futureTaskPrompt, setFutureTaskPrompt] = useState(null)
   const movingFutureTask = Boolean(futureTaskPrompt && pendingCompletions[futureTaskPrompt.id])
   const isSaving = mutationStatus === 'loading'
 
-  useEffect(() => { dispatch(fetchGoals()) }, [dispatch])
   useEffect(() => {
     const key = `${today}/${selectedMonth}`
     if (pendingHabitSave || lastHabitLoad.current === key) return
@@ -93,6 +95,7 @@ export default function Day() {
     dispatch(fetchHabits(selectedMonth))
   }, [dispatch, selectedMonth, today, pendingHabitSave])
   useEffect(() => { dispatch(selectCachedDay(selectedDate)) }, [dispatch, selectedDate])
+  useEffect(() => () => window.clearTimeout(shineTimer.current), [])
 
   useEffect(() => {
     if (isSaving) return
@@ -104,22 +107,37 @@ export default function Day() {
   const todayTasks = tasks.filter((task) => task.plannedDate === selectedDate).map((task) => {
     const chunkId = chunks.some((chunk) => chunk.id === task.chunkId) ? task.chunkId : null
     const completion = pendingCompletions[task.id]
+    const pendingSteps = completion?.steps
+    const checklistItems = pendingSteps ? task.checklistItems.map((item) => pendingSteps[item.id]
+      ? { ...item, completedAt: pendingSteps[item.id].completedAt } : item) : task.checklistItems
+    const completedAt = pendingSteps
+      ? checklistItems.every((item) => item.completedAt) ? task.completedAt ?? checklistItems.at(-1)?.completedAt ?? null : null
+      : completion ? completion.completedAt : task.completedAt
     return {
       ...task, chunkId,
-      completedAt: completion ? completion.completedAt : task.completedAt,
+      completedAt, checklistItems, pendingSteps,
       completionPending: Boolean(completion),
     }
   })
   const focusChunk = chunks.find((chunk) => String(chunk.id) === String(focusChunkId)) ?? (isToday ? currentChunk : null) ?? chunks[0]
   const unassignedTasks = todayTasks.filter((task) => task.chunkId === null)
-  const showingUnassigned = focusChunkId === unassignedChunk || (initialized && !focusChunk)
-  const focusTasks = showingUnassigned ? unassignedTasks : todayTasks.filter((task) => task.chunkId === focusChunk?.id)
+  const showingAll = focusChunkId === allTasksView
+  const showingUnassigned = !showingAll && (focusChunkId === unassignedChunk || (initialized && !focusChunk))
+  const focusTasks = showingAll ? todayTasks : showingUnassigned ? unassignedTasks : todayTasks.filter((task) => task.chunkId === focusChunk?.id)
   const dayHabits = habitMonth === selectedMonth ? trackedHabits
     .filter((habit) => habit.add_to_day && !habit.archived_at && (habitOccurs(habit, selectedDate) || habitProgress(habit, selectedDate).amount > 0))
-    .map((habit) => ({ ...habit, chunkId: scheduledHabitChunk(habit, chunks) }))
+    .map((habit) => {
+      const { amount, target } = habitProgress(habit, selectedDate, checkIns[habit.id])
+      return { ...habit, chunkId: scheduledHabitChunk(habit, chunks), completed: amount >= target }
+    })
     .sort((a, b) => (a.planned_time ?? '24:00').localeCompare(b.planned_time ?? '24:00')) : []
-  const focusHabits = dayHabits.filter(({ chunkId }) => chunkId === (showingUnassigned ? null : focusChunk?.id))
-  const selectUnassigned = () => setFocusChunkId(unassignedChunk)
+  const focusHabits = showingAll ? dayHabits : dayHabits.filter(({ chunkId }) => chunkId === (showingUnassigned ? null : focusChunk?.id))
+  function selectChunk(chunkId) {
+    const currentChunkId = showingAll ? allTasksView : showingUnassigned ? unassignedChunk : focusChunk?.id ?? null
+    if (String(chunkId) !== String(currentChunkId)) playSound('page-turn')
+    setFocusChunkId(chunkId)
+  }
+  const selectUnassigned = () => selectChunk(unassignedChunk)
   const completedCount = todayTasks.filter((task) => task.completedAt).length
   const overdue = overdueDate === today ? overdueTasks : empty
   const dismissedIds = dismissal?.date === today && Array.isArray(dismissal.ids) ? dismissal.ids : empty
@@ -171,7 +189,11 @@ export default function Day() {
   }
 
   async function applyReview(changes) {
-    return reviewDayTasks.fulfilled.match(await dispatch(reviewDayTasks(changes)))
+    const result = await dispatch(reviewDayTasks(changes))
+    if (reviewDayTasks.fulfilled.match(result) && changes.some(({ markDone }) => markDone)) {
+      celebrateActivity(today, activity?.completed_today)
+    }
+    return reviewDayTasks.fulfilled.match(result)
   }
 
   async function togglePin(task) {
@@ -224,8 +246,14 @@ export default function Day() {
       return
     }
     if (!completedAt) setCelebration(null)
-    const result = await dispatch(setDayTaskCompletion({ id: task.id, completedAt, plannedDate: moveToToday ? today : undefined }))
+    const request = dispatch(setDayTaskCompletion({ id: task.id, completedAt, plannedDate: moveToToday ? today : undefined }))
+    if (completedAt && store.getState().day.pendingCompletions[task.id]?.requestId === request.requestId) playSound('task-complete')
+    const result = await request
     if (!setDayTaskCompletion.fulfilled.match(result) || !completedAt) return
+    const date = result.payload.plannedDate
+    shineTask(task.id)
+    celebrateActivity(date, activity?.completed_today)
+    celebrateTask(date)
 
     if (moveToToday) {
       setFutureTaskPrompt(null)
@@ -235,14 +263,47 @@ export default function Day() {
     }
 
     const day = store.getState().day
-    const date = result.payload.plannedDate
     if (day.loadedDate !== date) return
 
     const allDone = day.tasks.length > 0 && day.tasks.every((item) => item.completedAt && !day.pendingCompletions[item.id])
     setSproutReaction({ date, id: result.meta.requestId, mood: allDone ? 'party' : 'happy' })
     if (allDone) {
       setCelebration({ date, id: result.meta.requestId })
+      if (date === today) celebrateDay()
     }
+  }
+
+  async function toggleChecklist(task, checklistItem, completed) {
+    const request = dispatch(setTaskChecklistCompletion({
+      taskId: task.id, itemId: checklistItem.id, completed,
+      completedAt: completed ? new Date().toISOString() : null,
+    }))
+    if (completed && store.getState().day.pendingCompletions[task.id]?.steps?.[checklistItem.id]?.requestId === request.requestId) playSound('task-complete')
+    const result = await request
+    if (!setTaskChecklistCompletion.fulfilled.match(result)) {
+      if (!result.meta.condition) toast.error(result.payload?.message ?? 'Could not save this step. Try again.')
+      return
+    }
+    const updatedTask = result.payload
+    if (completed && updatedTask.completedAt && !store.getState().day.pendingCompletions[task.id]) {
+      shineTask(task.id)
+      celebrateActivity(updatedTask.plannedDate, activity?.completed_today)
+      celebrateTask(updatedTask.plannedDate)
+      const currentDay = store.getState().day
+      if (currentDay.loadedDate !== updatedTask.plannedDate) return
+      const allDone = currentDay.tasks.length > 0 && currentDay.tasks.every((item) => item.completedAt && !currentDay.pendingCompletions[item.id])
+      setSproutReaction({ date: updatedTask.plannedDate, id: result.meta.requestId, mood: allDone ? 'party' : 'happy' })
+      if (allDone) {
+        setCelebration({ date: updatedTask.plannedDate, id: result.meta.requestId })
+        if (updatedTask.plannedDate === today) celebrateDay()
+      }
+    }
+  }
+
+  function shineTask(id) {
+    window.clearTimeout(shineTimer.current)
+    setShiningTaskId(id)
+    shineTimer.current = window.setTimeout(() => setShiningTaskId(null), 950)
   }
 
   function closeFutureTaskPrompt() {
@@ -275,6 +336,11 @@ export default function Day() {
     if (deleteDayTask.fulfilled.match(result)) setReviewTask(null)
   }
 
+  async function removeTasks(selectedTasks) {
+    const result = await dispatch(reviewDayTasks(selectedTasks.map(({ id }) => ({ id, delete: true }))))
+    return reviewDayTasks.fulfilled.match(result)
+  }
+
   async function moveTask(task, chunkId) {
     const result = await dispatch(saveDayTask({ id: task.id, chunkId }))
     if (saveDayTask.fulfilled.match(result)) setReviewTask(null)
@@ -300,26 +366,27 @@ export default function Day() {
   }
 
   return (
-    <div className="mx-auto max-w-[1070px] px-5 pb-12 pt-6 sm:px-8 sm:pt-8">
-      {mutationError && !showAdd && !editingTask && !reviewTask && !showRhythms && !dayReview && <p role="alert" className="mb-4 rounded-xl border border-[#d9c9b9] bg-[#f4ece4] p-4 text-sm text-[#a34f43]">{mutationError.message}</p>}
+    <div data-day-planner className="mx-auto max-w-[1070px] px-5 pb-12 pt-6 sm:px-8 sm:pt-8 lg:py-4">
+      {mutationError && !showAdd && !editingTask && !reviewTask && !showRhythms && !dayReview && <p role="alert" className="mb-4 rounded-xl border border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] p-4 text-sm text-[var(--theme-danger)]">{mutationError.message}</p>}
       <fieldset disabled={isSaving} aria-busy={isSaving} className="m-0 min-w-0 border-0 p-0 disabled:opacity-75">
       {!isToday && (reviewOrigin === 'overdue' || reviewOrigin === 'all-overdue') && <Link
         to={reviewOrigin === 'all-overdue' ? `/day/overdue?date=${selectedDate}` : `/day?review=overdue&reviewDate=${selectedDate}`}
         className={`mb-4 inline-flex items-center gap-1 no-underline ${reviewButton}`}>Back to overdue review</Link>}
-      <div className="fade-up flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2">
-          <div className="mono flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[.15em] text-muted"><span className="size-1.5 rounded-full bg-[#cb8d72]" />Day planner</div>
+      <div className={`fade-up flex flex-wrap items-center gap-3 ${navPosition === 'top' ? 'justify-end' : 'justify-between'}`}>
+        {navPosition !== 'top' && <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="mono flex shrink-0 items-center gap-2 text-[10px] uppercase tracking-[.15em] text-muted"><span className="size-1.5 rounded-full bg-[var(--theme-accent)]" />Day planner</div>
           <DayReminder />
-        </div>
+        </div>}
         <DayDateNavigation date={selectedDate} onChange={changeDate} />
       </div>
 
-      {initialized && !activeDayStructure && <section className="mt-5 rounded-[18px] border border-soft bg-[#fffefb] p-5">
+      {initialized && !activeDayStructure && <section className="mt-5 rounded-[18px] border border-soft bg-[var(--theme-surface)] p-5">
         <h2 className="text-lg font-semibold">Day rhythm</h2>
-        <button type="button" onClick={openRhythms} className="mt-3 rounded-full bg-[#3f6e5d] px-4 py-2.5 text-xs font-semibold text-white">Choose a rhythm</button>
+        <button type="button" onClick={openRhythms} className="mt-3 rounded-full bg-[var(--primary)] px-4 py-2.5 text-xs font-semibold text-[var(--theme-on-primary)]">Choose a rhythm</button>
       </section>}
 
       <DayHero date={selectedDate} completedCount={completedCount} taskCount={todayTasks.length} loading={tasksLoading}
+        plannerNote={navPosition === 'top'}
         unassignedCount={unassignedTasks.length} showingUnassigned={showingUnassigned} onSelectUnassigned={initialized ? selectUnassigned : undefined}
         mascot={isToday && focusChunk && <DaySprout key={`${userId}:${today}`} userId={userId} date={today}
           reaction={sproutReaction?.date === today ? sproutReaction : null} />}
@@ -331,40 +398,45 @@ export default function Day() {
         <span>{error}</span><button type="button" className={reviewButton} onClick={() => dispatch(fetchDay(selectedDate))}>Retry</button>
       </div>}
       {isToday && <div className="mt-2 flex flex-wrap items-end gap-2">
-        {!showOverdue && overdue.length > 0 && <button type="button" className="rounded-full bg-[#875738] px-3 py-1.5 text-xs font-semibold text-[#fff3de] hover:bg-[#70452d]" onClick={() => openDayReview('overdue')}>Review overdue tasks</button>}
+        {!showOverdue && overdue.length > 0 && <button type="button" className="rounded-full border border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-danger)] hover:bg-[var(--theme-tint-strong)]" onClick={() => openDayReview('overdue')}>Review overdue tasks</button>}
         {previousTasks.length > 0 && <button type="button" className={reviewButton} onClick={() => openDayReview('previous')}>Previous chunk · {previousTasks.length} unfinished</button>}
         {overdueDate === today && unscheduledTasks.length > 0 && <button type="button" className={reviewButton} onClick={() => openDayReview('unscheduled')}>Unscheduled · {unscheduledTasks.length}</button>}
       </div>}
 
-      <section className="mt-5" aria-label="Day tasks">
-        {completionError && !futureTaskPrompt && <p role="alert" className="mb-3 text-sm text-[#a34f43]">{completionError}</p>}
+      <section className="mt-5 lg:mt-3" aria-label="Day tasks">
+        {completionError && !futureTaskPrompt && <p role="alert" className="mb-3 text-sm text-[var(--theme-danger)]">{completionError}</p>}
         {habitsError && <p role="alert" className="mb-3 text-xs text-muted">{habitsError.message} <button type="button"
           onClick={() => dispatch(fetchHabits(selectedMonth))} className="underline">Retry</button></p>}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
           <aside className="min-w-0 lg:col-start-2 lg:row-start-1 lg:self-start">
             <DayChunkSelector key={activeDayStructure?.id ?? 'none'} rhythmName={activeDayStructure?.name} chunks={chunks} tasks={[...todayTasks, ...dayHabits]}
-              focusChunkId={showingUnassigned ? undefined : focusChunk?.id} currentChunkId={isToday ? currentChunk?.id : undefined}
-              onSelect={setFocusChunkId} loading={tasksLoading} initialized={initialized} onEdit={initialized ? openRhythms : undefined}
-              unassignedCount={unassignedTasks.length + dayHabits.filter(({ chunkId }) => chunkId === null).length} showingUnassigned={showingUnassigned} onSelectUnassigned={selectUnassigned} />
+              focusChunkId={showingUnassigned || showingAll ? undefined : focusChunk?.id} currentChunkId={isToday ? currentChunk?.id : undefined}
+              onSelect={selectChunk} loading={tasksLoading} initialized={initialized} onEdit={initialized ? openRhythms : undefined}
+              showingUnassigned={showingUnassigned} onSelectUnassigned={selectUnassigned}
+              showingAll={showingAll} onSelectAll={() => selectChunk(allTasksView)} />
           </aside>
           <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
           <FocusChunkPanel
             loading={tasksLoading}
             actionsDisabled={!initialized}
-            key={`${selectedDate}-${showingUnassigned ? unassignedChunk : focusChunk?.id ?? 'none'}`}
-            chunk={showingUnassigned ? null : focusChunk}
+            key={`${selectedDate}-${showingAll ? allTasksView : showingUnassigned ? unassignedChunk : focusChunk?.id ?? 'none'}`}
+            chunk={showingUnassigned || showingAll ? null : focusChunk}
             unassigned={showingUnassigned}
+            all={showingAll}
             tasks={focusTasks}
             habits={focusHabits}
             date={selectedDate}
             habitToday={habitToday}
-            onAddTask={() => openTaskForm(null, showingUnassigned ? null : undefined)}
+            onAddTask={() => openTaskForm(null, showingUnassigned || showingAll ? null : undefined)}
             onToggleTask={toggleTask}
+            onToggleChecklist={toggleChecklist}
+            shiningTaskId={shiningTaskId}
             onEditTask={openTaskForm}
             onReviewTask={openReview}
             onRemoveTask={removeTask}
+            onRemoveTasks={removeTasks}
             onDuplicateTask={duplicateTask}
-            onSuggestTask={() => setIdeaDestination({ chunk: showingUnassigned ? null : focusChunk ?? null })}
+            onSuggestTask={() => setIdeaDestination({ chunk: showingUnassigned || showingAll ? null : focusChunk ?? null })}
           />
           </div>
         </div>
@@ -374,14 +446,14 @@ export default function Day() {
       {futureTaskPrompt && <Modal title="Move task to today?" titleClassName="text-xl font-semibold" className="max-w-md"
         onClose={closeFutureTaskPrompt}>
         <p className="mt-3 text-sm text-muted">Move <strong>{futureTaskPrompt.title}</strong> to today, keep its chunk, and mark it complete?</p>
-        {completionError && <p role="alert" className="mt-3 text-sm text-[#a34f43]">{completionError}</p>}
+        {completionError && <p role="alert" className="mt-3 text-sm text-[var(--theme-danger)]">{completionError}</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" className={reviewButton} disabled={movingFutureTask} onClick={closeFutureTaskPrompt}>Cancel</button>
           <button type="button" disabled={movingFutureTask} onClick={() => toggleTask(futureTaskPrompt, true)}
-            className="min-h-9 rounded-lg bg-[#3f6e5d] px-3 text-xs font-semibold text-white hover:bg-[#345a47] disabled:opacity-50">{movingFutureTask ? 'Moving…' : 'Move and complete'}</button>
+            className="min-h-9 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--theme-on-primary)] hover:bg-[var(--theme-ink)] disabled:opacity-50">{movingFutureTask ? 'Moving…' : 'Move and complete'}</button>
         </div>
       </Modal>}
-      <TaskReviewDialog task={reviewTask} chunks={chunks} onClose={closeReview} onMove={moveTask} onRemove={removeTask} onUnassign={(task) => moveTask(task, null)} onApplySuggestion={(suggestion) => applyTaskSuggestion(reviewTask, suggestion)} onTogglePin={togglePin} isSaving={isSaving} error={mutationError} />
+      <TaskReviewDialog key={reviewTask?.id ?? 'no-task-review'} task={reviewTask} chunks={chunks} onClose={closeReview} onMove={moveTask} onRemove={removeTask} onUnassign={(task) => moveTask(task, null)} onApplySuggestion={(suggestion) => applyTaskSuggestion(reviewTask, suggestion)} onTogglePin={togglePin} isSaving={isSaving} error={mutationError} />
       {editingRhythm && <ChunkEditorDialog key={editingRhythm.id ?? 'new-rhythm'} structure={editingRhythm} template={editingTemplate} onClose={closeChunkEditor} onSave={saveChunks} isSaving={isSaving} error={mutationError} />}
       {suggestingRhythm && <ChunkSuggestionDialog chunks={empty} onClose={() => setSuggestingRhythm(false)} onApply={(chosen) => {
         setNewRhythmDraft({ id: null, name: '', chunks: chosen })
@@ -392,6 +464,11 @@ export default function Day() {
         onDelete={async (id) => deleteDayRhythm.fulfilled.match(await dispatch(deleteDayRhythm(id)))}
         onClearError={() => dispatch(clearDayMutationError())}
         onSuggest={() => { dispatch(clearDayMutationError()); setSuggestingRhythm(true) }}
+        onCreate={() => {
+          setShowRhythms(false)
+          setNewRhythmDraft({ id: null, name: '', chunks: [] })
+          dispatch(clearDayMutationError())
+        }}
         onChoose={(choice) => dispatch(chooseDayStructure(choice))}
         onEdit={(id) => { dispatch(clearDayMutationError()); setEditingRhythmId(id) }}
         onClose={() => { setShowRhythms(false); dispatch(clearDayMutationError()) }} />}

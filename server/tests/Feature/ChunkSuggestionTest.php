@@ -14,7 +14,7 @@ class ChunkSuggestionTest extends TestCase
     private function setupRhythm(): array
     {
         $user = User::factory()->create(['role' => 'user']);
-        $rhythm = $user->day_structures()->create(['name' => 'My school day', 'type' => 'custom']);
+        $rhythm = $user->dayStructures()->create(['name' => 'My school day', 'type' => 'custom']);
         $rhythm->chunks()->create(['name' => 'Morning', 'start_time' => '08:00', 'end_time' => '10:00']);
         $this->actingAs($user);
         config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'test-model', 'services.gemini.daily_limit' => 5]);
@@ -61,7 +61,7 @@ class ChunkSuggestionTest extends TestCase
         $suggestions = $this->actingAs($user)->postJson($url, $input)
             ->assertOk()->assertJsonPath('usage.used', 1)
             ->assertJsonPath('suggestions.0.name', 'Classes')->json('suggestions');
-        $this->assertSame(0, $user->day_structures()->count());
+        $this->assertSame(0, $user->dayStructures()->count());
         $id = $this->postJson('/api/day-structures', ['name' => 'Class day', 'chunks' => $suggestions])
             ->assertCreated()->assertJsonCount(2, 'chunks')->json('id');
         $this->assertEquals($id, $user->fresh()->active_day_structure_id);

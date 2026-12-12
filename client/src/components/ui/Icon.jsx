@@ -1,4 +1,7 @@
 const drawings = {
+  home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v12h14V9M9 21v-7h6v7" /></>,
+  'chevron-right': <path d="m9 18 6-6-6-6" />,
+  'chevron-down': <path d="m6 9 6 6 6-6" />,
   sidebar: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M8 5v14m7-10-3 3 3 3" /></>,
   sprout: <path d="M12 22v-8m0 2C4 16 3 10 3 7c6 0 9 3 9 7 0-6 3-9 9-9 0 6-3 9-9 9" />,
   pencil: <path d="m4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4" />,
@@ -8,6 +11,8 @@ const drawings = {
   lotus: <path d="M12 19C7 19 3 16 3 11c4 0 6 2 9 8Zm0 0c5 0 9-3 9-8-4 0-6 2-9 8Zm0 0C6 13 9 8 12 5c3 3 6 8 0 14Z" />,
   music: <><path d="M9 18V5l11-2v13" /><ellipse cx="6" cy="18" rx="3" ry="2" /><ellipse cx="17" cy="16" rx="3" ry="2" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
+  globe: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>,
+  sparkle: <path d="M12 3c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9Z" />,
   left: <path d="m15 18-6-6 6-6" />,
   right: <path d="m9 18 6-6-6-6" />,
   check: <path d="m5 12 4 4L19 6" />,

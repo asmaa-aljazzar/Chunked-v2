@@ -12,7 +12,7 @@ class ChunkSuggestionController extends Controller
 
     public function __invoke(Request $request, string $day_structure, ChunkSuggestionService $service)
     {
-        $rhythm = $request->user()->day_structures()->findOrFail($day_structure);
+        $rhythm = $request->user()->dayStructures()->findOrFail($day_structure);
         $data = $request->validate([
             'paragraph' => self::PARAGRAPH_RULES,
             'mode' => ['sometimes', 'in:append,flexible'],

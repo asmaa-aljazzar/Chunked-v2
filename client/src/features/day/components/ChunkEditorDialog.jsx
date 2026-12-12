@@ -12,7 +12,7 @@ const pageSize = 6
 
 function ChunkCardTitle({ chunk, index }) {
   return <>
-    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#edf2e9] text-[11px] font-semibold text-[#52755b]">{index + 1}</span>
+    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--theme-tint)] text-[11px] font-semibold text-[var(--primary)]">{index + 1}</span>
     <span className="min-w-0 flex-1 pt-0.5">
       <span title={chunk.name} className="line-clamp-2 text-xs font-semibold group-hover:underline [overflow-wrap:anywhere]">{chunk.name}</span>
       {chunk.startTime && chunk.endTime && <span className="mt-1 block text-[10px] text-muted">{timeRange(chunk)}</span>}
@@ -119,17 +119,17 @@ export default function ChunkEditorDialog({ structure, template, onClose, onSave
     <p className="mt-3 text-sm text-muted">Restore the default chunks and times for {template.name}. When you save, tasks in removed chunks will become unassigned.</p>
     <div className="mt-4 flex flex-wrap justify-end gap-2">
       <button type="button" onClick={() => setConfirmReset(false)} className="min-h-10 rounded-lg border border-soft px-3 text-xs">Cancel</button>
-      <button type="button" onClick={resetDraft} className="min-h-10 rounded-lg bg-[#3f6e5d] px-3 text-xs font-semibold text-white">Reset draft</button>
+      <button type="button" onClick={resetDraft} className="min-h-10 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--theme-on-primary)]">Reset draft</button>
     </div>
   </Modal>
 
   return <Modal title={creating ? 'New day rhythm' : 'Day chunks'} titleClassName="m-0 text-xl font-semibold" onClose={() => { if (!isSaving) onClose() }} className="max-w-xl">
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
       <span className="min-w-0 text-xs text-muted">{!creating && `${structure.name} / `}{chunks.length} chunks</span>
-      <div className="flex flex-wrap gap-2">{!creating && <button type="button" onClick={() => setShowSuggestions(true)} disabled={isSaving} className="min-h-10 rounded-lg border border-soft px-3 py-2 text-xs font-medium text-[#3f6e5d] hover:bg-[#edf2e9] disabled:opacity-50">Suggest chunks</button>}<button type="button" onClick={addChunk} disabled={isSaving || chunks.length >= 30} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#3f6e5d] px-4 py-2 text-xs font-semibold text-white hover:bg-[#345a47] disabled:opacity-50"><Icon name="plus" size={14} />Add chunk</button></div>
+      <div className="flex flex-wrap gap-2">{!creating && <button type="button" onClick={() => setShowSuggestions(true)} disabled={isSaving} className="min-h-10 rounded-lg border border-soft px-3 py-2 text-xs font-medium text-[var(--primary)] hover:bg-[var(--theme-tint)] disabled:opacity-50">Suggest chunks</button>}<button type="button" onClick={addChunk} disabled={isSaving || chunks.length >= 30} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--theme-on-primary)] hover:bg-[var(--theme-ink)] disabled:opacity-50"><Icon name="plus" size={14} />Add chunk</button></div>
     </div>
     {!creating && <p className="mt-3 text-[11px] text-muted">Applies to every date. Removed chunks leave their tasks unassigned.</p>}
-    {error && <p role="alert" className="mt-3 text-xs text-[#a34f43]">{error.message}</p>}
+    {error && <p role="alert" className="mt-3 text-xs text-[var(--theme-danger)]">{error.message}</p>}
     <form ref={formRef} onSubmit={submit} className={`mt-4 ${drag ? 'cursor-grabbing select-none' : ''}`}>
       {creating && <label className="mb-4 block text-xs font-semibold">Rhythm name
         <input required maxLength={255} value={name} onChange={(event) => setName(event.target.value)} disabled={isSaving}
@@ -140,11 +140,11 @@ export default function ChunkEditorDialog({ structure, template, onClose, onSave
       <div className="grid items-start gap-3 sm:grid-cols-2">
         {visibleChunks.map((chunk, localIndex) => {
           const index = offset + localIndex
-          return <article key={chunk.key} data-chunk-drop={index} className={`min-w-0 rounded-xl border bg-[#fffefb] p-3 ${errors[index] ? 'border-[#a34f43]' : 'border-soft'} ${drag?.from === index ? 'opacity-40' : ''} ${drag?.over === index && drag.from !== index ? 'ring-2 ring-current' : ''}`}>
+          return <article key={chunk.key} data-chunk-drop={index} className={`min-w-0 rounded-xl border bg-[var(--theme-surface)] p-3 ${errors[index] ? 'border-[var(--theme-danger)]' : 'border-soft'} ${drag?.from === index ? 'opacity-40' : ''} ${drag?.over === index && drag.from !== index ? 'ring-2 ring-current' : ''}`}>
             <button type="button" onClick={() => setEditing(chunk)} disabled={isSaving} aria-label={`Edit ${chunk.name}`} className="group flex w-full min-w-0 items-start gap-2 rounded-lg text-left disabled:opacity-50">
               <ChunkCardTitle chunk={chunk} index={index} />
             </button>
-            {errors[index] && <p role="alert" className="mt-2 text-[11px] text-[#a34f43]">{errors[index]}</p>}
+            {errors[index] && <p role="alert" className="mt-2 text-[11px] text-[var(--theme-danger)]">{errors[index]}</p>}
             <div className="mt-3 flex items-center gap-1 border-t border-soft pt-2">
               <button type="button" disabled={isSaving || chunks.length < 2} data-chunk-handle={chunk.key} aria-label={`Reorder ${chunk.name}`} aria-describedby="chunk-reorder-help"
                 className={`grid size-9 touch-none place-items-center rounded-lg text-base text-muted hover:bg-current/5 disabled:opacity-30 ${drag?.from === index ? 'cursor-grabbing!' : 'cursor-grab!'}`}
@@ -180,7 +180,7 @@ export default function ChunkEditorDialog({ structure, template, onClose, onSave
                   event.preventDefault()
                   reorder(index, positions[event.key])
                 }}><span aria-hidden="true">⋮⋮</span></button>
-              <button type="button" onClick={() => remove(chunk.key)} disabled={isSaving || chunks.length === 1} className="ml-auto min-h-8 rounded-lg px-2 text-[11px] text-[#a34f43] hover:bg-[#f6e9e4] disabled:opacity-30">Remove</button>
+              <button type="button" onClick={() => remove(chunk.key)} disabled={isSaving || chunks.length === 1} className="ml-auto min-h-8 rounded-lg px-2 text-[11px] text-[var(--theme-danger)] hover:bg-[var(--theme-danger-tint)] disabled:opacity-30">Remove</button>
             </div>
           </article>
         })}
@@ -192,21 +192,21 @@ export default function ChunkEditorDialog({ structure, template, onClose, onSave
       <Pagination {...controls} label="Chunk cards" />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-soft pt-4">
         <div className="flex flex-wrap gap-1">
-          <button type="button" onClick={onClose} disabled={isSaving} className="min-h-10 rounded-lg px-3 text-xs text-muted hover:bg-[#edf2e9] disabled:opacity-50">Cancel</button>
-          {template && <button type="button" onClick={() => setConfirmReset(true)} disabled={isSaving} className="min-h-10 rounded-lg px-3 text-xs text-[#345a47] hover:bg-[#edf2e9] disabled:opacity-50">Reset to defaults</button>}
+          <button type="button" onClick={onClose} disabled={isSaving} className="min-h-10 rounded-lg px-3 text-xs text-muted hover:bg-[var(--theme-tint)] disabled:opacity-50">Cancel</button>
+          {template && <button type="button" onClick={() => setConfirmReset(true)} disabled={isSaving} className="min-h-10 rounded-lg px-3 text-xs text-[var(--theme-ink)] hover:bg-[var(--theme-tint)] disabled:opacity-50">Reset to defaults</button>}
         </div>
-        <div className="flex flex-wrap items-center gap-3">{changed && <span role="status" className="text-[11px] text-muted">Unsaved changes</span>}<button type="submit" disabled={isSaving || (creating && !name.trim()) || Object.keys(errors).length > 0} className="min-h-10 rounded-lg bg-[#3f6e5d] px-4 text-xs font-semibold text-white hover:bg-[#345a47] disabled:opacity-50">{isSaving ? 'Saving…' : creating ? 'Save rhythm' : 'Save changes'}</button></div>
+        <div className="flex flex-wrap items-center gap-3">{changed && <span role="status" className="text-[11px] text-muted">Unsaved changes</span>}<button type="submit" disabled={isSaving || (creating && !name.trim()) || Object.keys(errors).length > 0} className="min-h-10 rounded-lg bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--theme-on-primary)] hover:bg-[var(--theme-ink)] disabled:opacity-50">{isSaving ? 'Saving…' : creating ? 'Save rhythm' : 'Save changes'}</button></div>
       </div>
     </form>
     {drag && createPortal(
       <div aria-hidden="true" className="chunked-user-shell contents">
-        <div className="pointer-events-none fixed left-0 top-0 z-[110] rounded-xl border border-soft bg-[#fffefb] p-3 shadow-xl"
+        <div className="pointer-events-none fixed left-0 top-0 z-[110] rounded-xl border border-soft bg-[var(--theme-surface)] p-3 shadow-xl"
           style={{ width: drag.width, transform: `translate3d(${drag.x - drag.offsetX}px, ${drag.y - drag.offsetY}px, 0)` }}>
           <div className="flex min-w-0 items-start gap-2"><ChunkCardTitle chunk={chunks[drag.from]} index={drag.from} /></div>
-          {errors[drag.from] && <p className="mt-2 text-[11px] text-[#a34f43]">{errors[drag.from]}</p>}
+          {errors[drag.from] && <p className="mt-2 text-[11px] text-[var(--theme-danger)]">{errors[drag.from]}</p>}
           <div className="mt-3 flex items-center justify-between border-t border-soft pt-2">
             <span className="grid size-9 place-items-center rounded-lg bg-current/5 text-muted">⋮⋮</span>
-            <span className="px-2 text-[11px] text-[#a34f43]">Remove</span>
+            <span className="px-2 text-[11px] text-[var(--theme-danger)]">Remove</span>
           </div>
         </div>
       </div>, document.body,

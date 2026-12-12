@@ -14,6 +14,10 @@ export const fetchAiUsage = createAsyncThunk('aiUsage/fetch', async (_, { reject
 const initialState = { usage: null, status: 'idle', requestId: null }
 function updateUsage(state, usage) {
   if (state.usage && state.usage.usage_date > usage.usage_date) return
+  if (usage.unlimited) {
+    state.usage = { ...usage, used: 0, remaining: null }
+    return
+  }
   // A slower concurrent response must not put consumed requests back.
   const used = state.usage?.usage_date === usage.usage_date ? Math.max(state.usage.used, usage.used) : usage.used
   state.usage = { ...usage, used, remaining: Math.max(0, usage.limit - used) }

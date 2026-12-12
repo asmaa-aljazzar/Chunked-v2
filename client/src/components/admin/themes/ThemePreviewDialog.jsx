@@ -22,10 +22,15 @@ function previewButtonText(background) {
 }
 
 export default function ThemePreviewDialog({
-  dialogRef, colors, themeName, setThemeName, isCreating, createError,
+  dialogRef, palettes, mode, setMode, themeName, setThemeName, isCreating, createError,
   handleCreateTheme, handleEditPalette, fieldClass, savedTheme, onEditTheme, isEditing,
   onToggleAvailability, isUpdatingAvailability, availabilityError
 }) {
+  const available = savedTheme ? { light: savedTheme.light_colors, dark: savedTheme.dark_colors } : palettes
+  const colors = available[mode] ?? available.light ?? available.dark ?? savedTheme?.colors
+  const accessLabel = savedTheme?.plan?.name
+    ?? (savedTheme?.access_tier === 'premium' || savedTheme?.is_premium ? 'Any paid plan' : 'All users')
+
   return (
     <AdminDialog
       dialogRef={dialogRef}
@@ -33,9 +38,17 @@ export default function ThemePreviewDialog({
       size="max-w-2xl"
       busy={isCreating || isUpdatingAvailability}
     >
-      <h2 id="theme-preview-heading" className="m-0! mb-4! text-xl! text-inherit!">
-        {savedTheme?.name ?? 'Theme preview'}
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="theme-preview-heading" className="m-0! text-xl! text-inherit!">
+          {savedTheme?.name ?? 'Theme preview'}
+        </h2>
+        <div className="flex gap-1 rounded-lg border border-[var(--admin-line)] p-1" role="group" aria-label="Preview palette">
+          {['light', 'dark'].map((option) => <button key={option} type="button" aria-pressed={mode === option}
+            disabled={!available[option]} onClick={() => setMode(option)} className="rounded-md px-3 py-1.5 text-xs capitalize disabled:opacity-35 aria-pressed:bg-[var(--admin-gold)] aria-pressed:font-semibold">
+            {option}
+          </button>)}
+        </div>
+      </div>
 
       <div
         className="rounded-xl p-4"
@@ -66,7 +79,7 @@ export default function ThemePreviewDialog({
       {savedTheme ? (
         <div className="mt-5 grid gap-3">
           <p aria-live="polite" className="text-sm text-[var(--admin-muted)]">
-            {savedTheme.is_active ? 'Enabled' : 'Disabled'}
+            {savedTheme.is_active ? 'Enabled' : 'Disabled'} · {accessLabel} · {mode} palette
           </p>
 
           {availabilityError && <p role="alert" className="text-sm">{availabilityError}</p>}

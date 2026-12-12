@@ -26,7 +26,7 @@ class TaskPlacementSuggestionService
             $this->fail('AI suggestions are not configured yet.', 503);
         }
 
-        $structure = $user->day_structures()->find($user->active_day_structure_id);
+        $structure = $user->dayStructures()->find($user->active_day_structure_id);
         $chunks = $structure?->chunks()->orderBy('sort_order')->get(['id', 'name', 'start_time', 'end_time']) ?? collect();
         $workload = $user->tasks()->whereDate('planned_date', $today)->whereNull('completed_at')
             ->whereNotIn('id', $taskIds)->whereIn('chunk_id', $chunks->pluck('id'))

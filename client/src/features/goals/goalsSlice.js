@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit'
 import api from '../../api'
 import { clearSessionUser, setSessionUser } from '../auth/authSlice'
 import { dayRequestError, toTask } from '../day/dayApi'
-import { saveDayTask, deleteDayTask, reviewDayTasks, setDayTaskCompletion } from '../day/daySlice'
+import { saveDayTask, deleteDayTask, reviewDayTasks, setDayTaskCompletion, setTaskChecklistCompletion } from '../day/daySlice'
 
 const toGoal = (goal) => ({ ...goal, tasks: (goal.tasks ?? []).map(toTask) })
 export const fetchGoals = createAsyncThunk('goals/fetch', async (_, { signal, rejectWithValue }) => {
@@ -13,9 +13,17 @@ export const saveGoal = createAsyncThunk('goals/save', async ({ id, ...input }, 
   try { const { data } = id == null ? await api.post('/api/goals', input) : await api.patch(`/api/goals/${id}`, input); return toGoal(data) }
   catch (error) { return rejectWithValue(dayRequestError(error, 'Could not save your goal. Try again.')) }
 }, { condition: (_, { getState }) => getState().goals.saving !== true })
+export const deleteGoal = createAsyncThunk('goals/delete', async ({ id, taskAction, targetGoalId }, { rejectWithValue }) => {
+  try {
+    const { data } = await api.delete(`/api/goals/${id}`, { data: { task_action: taskAction, target_goal_id: targetGoalId ?? null } })
+    return { ...data, tasks: data.tasks.map(toTask) }
+  } catch (error) { return rejectWithValue(dayRequestError(error, 'Could not delete this goal. Try again.')) }
+}, { condition: (_, { getState }) => getState().goals.saving !== true })
 const initialState = { items: [], status: 'idle', error: null, saving: false, saveError: null, requestId: null }
 const goalsSlice = createSlice({
-  name: 'goals', initialState, reducers: {},
+  name: 'goals', initialState, reducers: {
+    clearGoalSaveError(state) { state.saveError = null },
+  },
   extraReducers: (builder) => builder
     .addCase(clearSessionUser, () => initialState)
     .addCase(setSessionUser, () => initialState)
@@ -25,6 +33,17 @@ const goalsSlice = createSlice({
     .addCase(saveGoal.pending, (state) => { state.saving = true; state.saveError = null })
     .addCase(saveGoal.fulfilled, (state, action) => { state.saving = false; state.items = [action.payload, ...state.items.filter((goal) => goal.id !== action.payload.id)] })
     .addCase(saveGoal.rejected, (state, action) => { state.saving = false; state.saveError = action.payload })
+    .addCase(deleteGoal.pending, (state) => { state.saving = true; state.saveError = null })
+    .addCase(deleteGoal.fulfilled, (state, action) => {
+      state.saving = false
+      state.items = state.items.filter((goal) => goal.id !== action.payload.id)
+      for (const goal of state.items) {
+        const changes = action.payload.tasks.filter((task) => String(task.goalId) === String(goal.id))
+        const changedIds = new Set(action.payload.tasks.map((task) => task.id))
+        goal.tasks = [...goal.tasks.filter((task) => !changedIds.has(task.id)), ...changes]
+      }
+    })
+    .addCase(deleteGoal.rejected, (state, action) => { state.saving = false; state.saveError = action.payload })
     .addCase(deleteDayTask.fulfilled, (state, action) => { for (const goal of state.items) goal.tasks = goal.tasks.filter((task) => task.id !== action.payload) })
     .addCase(reviewDayTasks.fulfilled, (state, { payload }) => {
       const changed = new Set([...payload.deletedIds, ...payload.tasks.map((task) => task.id)])
@@ -35,11 +54,12 @@ const goalsSlice = createSlice({
         ]
       }
     })
-    .addMatcher(isAnyOf(saveDayTask.fulfilled, setDayTaskCompletion.fulfilled), (state, action) => {
+    .addMatcher(isAnyOf(saveDayTask.fulfilled, setDayTaskCompletion.fulfilled, setTaskChecklistCompletion.fulfilled), (state, action) => {
       for (const goal of state.items) {
         goal.tasks = goal.tasks.filter((task) => task.id !== action.payload.id)
         if (String(action.payload.goalId) === String(goal.id)) goal.tasks.push(action.payload)
       }
     }),
 })
+export const { clearGoalSaveError } = goalsSlice.actions
 export default goalsSlice.reducer

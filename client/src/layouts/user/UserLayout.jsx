@@ -1,40 +1,47 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, Outlet } from 'react-router'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Navigate, Outlet, useNavigate } from 'react-router'
 import { useDispatch, useSelector } from 'react-redux'
-import { Toaster } from 'sonner'
+import { Toaster, toast } from 'sonner'
 import api from '../../api'
 import Icon from '../../components/ui/Icon'
 import AiUsageIndicator from '../../components/ui/AiUsageIndicator'
 import SessionStatus from '../../components/auth/SessionStatus'
 import UserNavigation from '../../components/user/UserNavigation'
 import Wordmark from '../../components/user/Wordmark'
-import SoundToggle from '../../components/user/SoundToggle'
 import NavigationGrip from '../../components/user/NavigationGrip'
 import ActivityStreak from '../../components/user/ActivityStreak'
 import { clearSessionUser } from '../../features/auth/authSlice'
 import useSoundEffects from '../../hooks/useSoundEffects'
 import useActivityStreak from '../../hooks/useActivityStreak'
 import CompletionConfetti from '../../components/user/CompletionConfetti'
+import DropdownMenu from '../../components/ui/DropdownMenu'
+import { resolveThemePalette } from '../../components/user/themePalettes'
 
-const navKey = 'chunked:navigation-position'
 const collapsedKey = 'chunked:sidebar-collapsed'
 
-function readNavPosition() {
-  try {
-    return localStorage.getItem(navKey) === 'top' ? 'top' : 'sidebar'
-  } catch {
-    return 'sidebar'
-  }
+function primaryForeground(hex) {
+  const channels = hex.match(/[0-9a-f]{2}/gi).map((value) => Number.parseInt(value, 16) / 255)
+  const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  return luminance > 0.179 ? '#000' : '#fff'
 }
 
 export default function UserLayout() {
-  const dispatch = useDispatch()
   const { status, user } = useSelector((state) => state.auth)
+  return <UserWorkspace key={user?.id ?? 'guest'} status={status} user={user} />
+}
+
+function UserWorkspace({ status, user }) {
+  const navigate = useNavigate()
+  const dispatch = useDispatch()
   const signingOut = useRef(false)
   const [signOutError, setSignOutError] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [navPosition, updateNavPosition] = useState(readNavPosition)
+  const [navPosition, updateNavPosition] = useState(() => (
+    ['top', 'bottom', 'right'].includes(user?.navigation_position) ? user.navigation_position : 'sidebar'
+  ))
+  const navigationSaveRequest = useRef(0)
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(collapsedKey) === 'true' } catch { return false }
   })
@@ -45,8 +52,62 @@ export default function UserLayout() {
   const activity = useActivityStreak(user?.email_verified_at ? user.id : null)
   const [celebration, setCelebration] = useState(null)
   const celebrationId = useRef(0)
-  const { muted, toggleSound, playSound } = useSoundEffects()
-  const top = navPosition === 'top'
+  const streakPulseDate = useRef(null)
+  const [streakPulseKey, setStreakPulseKey] = useState(0)
+  const [themeMode, updateThemeMode] = useState(user?.appearance?.mode === 'dark' ? 'dark' : 'light')
+  const [themeSettings, setThemeSettings] = useState(() => ({
+    themes: user?.appearance?.theme ? [user.appearance.theme] : [],
+    themeId: user?.appearance?.theme?.id ?? null,
+    loading: false, saving: false, error: '',
+  }))
+  const [themeCatalogVersion, setThemeCatalogVersion] = useState(0)
+  const { muted, toggleSound, soundPreferences, setSoundPreference, playSound, playVictory } = useSoundEffects()
+  const bottom = navPosition === 'bottom'
+  const horizontal = navPosition === 'top' || bottom
+  const right = navPosition === 'right'
+  const activeTheme = themeSettings.themes.find((theme) => String(theme.id) === String(themeSettings.themeId))
+  const colors = resolveThemePalette(activeTheme, themeMode)
+
+  useLayoutEffect(() => {
+    if (!user?.email_verified_at) return
+    const root = document.documentElement
+    const properties = {
+      '--primary': colors.primary,
+      '--theme-primary': colors.primary,
+      '--theme-on-primary': primaryForeground(colors.primary),
+      '--theme-background': colors.background,
+      '--theme-surface': colors.surface,
+      '--theme-text': colors.text,
+      '--theme-accent': colors.accent,
+      '--theme-scheme': themeMode,
+      '--chunked-scroll-thumb': colors.primary,
+    }
+    const previous = Object.keys(properties).map((name) => [name, root.style.getPropertyValue(name)])
+    Object.entries(properties).forEach(([name, value]) => root.style.setProperty(name, value))
+    return () => previous.forEach(([name, value]) => {
+      if (value) root.style.setProperty(name, value)
+      else root.style.removeProperty(name)
+    })
+  }, [colors, themeMode, user?.email_verified_at])
+
+  useEffect(() => {
+    if (!user?.id || !themeCatalogVersion) return undefined
+    const controller = new AbortController()
+    api.get('/api/user/themes', { signal: controller.signal })
+      .then(({ data }) => setThemeSettings({
+        themes: data.themes,
+        themeId: data.theme_id,
+        loading: false,
+        saving: false,
+        error: '',
+      }))
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setThemeSettings((current) => ({ ...current, loading: false, error: 'Could not load themes.' }))
+        }
+      })
+    return () => controller.abort()
+  }, [user?.id, themeCatalogVersion])
 
   useEffect(() => {
     if (!restoreSidebarFocus.current) return
@@ -61,19 +122,45 @@ export default function UserLayout() {
     return () => window.clearTimeout(timer)
   }, [celebration])
 
-  function celebrateHabit({ previous, amount, target }, origin) {
-    const exceeded = amount > target && amount > previous
-    if (!exceeded && !(previous < target && amount >= target)) return
+  function celebrateActivity(date, alreadyCompleteToday = activity?.completed_today) {
+    if (date !== activity?.today || alreadyCompleteToday || streakPulseDate.current === date) return
+    streakPulseDate.current = date
+    setStreakPulseKey((key) => key + 1)
+  }
+
+  function celebrateHabit({ previous, amount, target }, origin, date, alreadyCompleteToday) {
+    if (amount <= previous) return
+    celebrateActivity(date, alreadyCompleteToday)
+    const completedTarget = previous < target && amount >= target
+    const exceeded = amount > target
+    if (!completedTarget && !exceeded) return
     setCelebration({
-      id: ++celebrationId.current, large: false,
+      id: ++celebrationId.current, kind: 'habit', large: false,
       x: origin ? origin.left + origin.width / 2 : window.innerWidth / 2,
       y: origin ? origin.top + origin.height / 2 : window.innerHeight / 2,
     })
-    playSound(exceeded ? 'habit-victory' : 'habit-hey')
+    playSound(exceeded ? 'habit-fans' : 'habit-paper')
   }
 
   function celebrateGoal(title) {
-    setCelebration({ id: ++celebrationId.current, large: true, label: `Goal completed: ${title}` })
+    setCelebration({ id: ++celebrationId.current, kind: 'goal', large: true, label: `Goal completed: ${title}` })
+    playSound('day-complete')
+    playVictory()
+  }
+
+  function celebrateTask(date) {
+    if (date !== activity?.today) return
+    setCelebration({
+      id: ++celebrationId.current,
+      kind: 'task',
+      large: false,
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+    })
+  }
+
+  function celebrateDay() {
+    setCelebration({ id: ++celebrationId.current, kind: 'day', large: true, label: 'All tasks complete for today.' })
     playSound('day-complete')
   }
 
@@ -85,14 +172,67 @@ export default function UserLayout() {
     try { localStorage.setItem(collapsedKey, String(next)) } catch { /* Use the current session state. */ }
   }
 
-  function setNavPosition(position) {
+  async function setNavPosition(position) {
+    if (!['sidebar', 'top', 'right', 'bottom'].includes(position)) return
+    const previousPosition = navPosition
+    const requestId = ++navigationSaveRequest.current
     setEdgeOpen(false)
     updateNavPosition(position)
     try {
-      localStorage.setItem(navKey, position)
+      const save = () => api.patch('/api/user/settings/navigation', { navigation_position: position })
+      await save().catch(async (error) => {
+        if (error.response?.status !== 419) throw error
+        await api.get('/sanctum/csrf-cookie')
+        return save()
+      })
     } catch {
-      // The new layout still applies for the current visit.
+      if (navigationSaveRequest.current === requestId) {
+        updateNavPosition(previousPosition)
+        toast.error('Could not save your navigation preference.')
+      }
     }
+  }
+
+  async function saveThemeSettings(changes) {
+    setThemeSettings((current) => ({ ...current, saving: true, error: '' }))
+    try {
+      const save = () => api.patch('/api/user/settings/theme', changes)
+      const { data } = await save().catch(async (error) => {
+        if (error.response?.status !== 419) throw error
+        await api.get('/sanctum/csrf-cookie')
+        return save()
+      })
+      setThemeSettings((current) => ({
+        ...current,
+        themes: data.themes,
+        themeId: data.theme_id,
+        saving: false,
+        error: '',
+      }))
+      return true
+    } catch (error) {
+      const status = error.response?.status
+      const message = status === 403 || status === 422
+        ? error.response.data?.message ?? 'Could not save your theme preference.'
+        : 'Could not save your theme preference.'
+      setThemeSettings((current) => ({ ...current, saving: false, error: message }))
+      toast.error(message)
+      return false
+    }
+  }
+
+  function setThemeMode(mode) {
+    updateThemeMode(mode)
+    saveThemeSettings({ theme_mode: mode })
+  }
+
+  function selectTheme(themeId) {
+    return saveThemeSettings({ theme_id: themeId })
+  }
+
+  function refreshThemes() {
+    setThemeSettings((current) => ({ ...current, loading: true, error: '' }))
+    setThemeCatalogVersion((version) => version + 1)
   }
 
   async function signOut() {
@@ -117,99 +257,108 @@ export default function UserLayout() {
   if (!user) return <Navigate to="/login" replace />
   if (!user.email_verified_at) return <Navigate to="/login" replace />
 
+  const languageIndicator = <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted" aria-label="Language: English">
+    <Icon name="globe" size={13} />English
+  </span>
+  const profileMenu = (showName = false, showLanguage = false) => <DropdownMenu label="Account menu" portal
+    trigger={<span className="flex items-center gap-2">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--theme-accent)] text-xs font-semibold text-[var(--theme-text)]">
+        {user.name?.slice(0, 1).toUpperCase() || 'Y'}
+      </span>
+      {showName && <span className="max-w-40 truncate text-xs font-semibold">{user.name || 'Account'}</span>}
+      <Icon name="chevron-down" size={13} className="shrink-0 text-muted" />
+    </span>}
+    summary={<div className="flex flex-wrap items-center justify-between gap-2">
+      <AiUsageIndicator compact showIcon />
+      {showLanguage && languageIndicator}
+    </div>}
+    quickActions={[
+      { id: 'sound', label: muted ? 'Turn sounds on' : 'Mute sounds', icon: muted ? 'soundOff' : 'sound', onSelect: toggleSound },
+      { id: 'theme', label: themeMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+        icon: themeMode === 'dark' ? 'sun' : 'moon',
+        onSelect: () => setThemeMode(themeMode === 'dark' ? 'light' : 'dark') },
+    ]}
+    items={[
+      { label: 'Settings', icon: 'settings', onSelect: () => { setEdgeOpen(false); navigate('/settings') } },
+      { label: 'Sign out', icon: 'logout', disabled: isSigningOut, onSelect: signOut },
+    ]} />
+
   return (
-    <div className="chunked-user-shell app-shell grain flex">
+    <div className="chunked-user-shell app-shell grain flex" data-theme-mode={themeMode}>
       <Toaster position="bottom-right" toastOptions={{ className: 'surface border-soft rounded-xl' }} />
       <CompletionConfetti celebration={celebration} />
-      {!top && collapsed && <>
-        <div aria-hidden="true" className="fixed inset-y-0 left-0 z-30 hidden w-2 md:block"
+      {!horizontal && collapsed && <>
+        <div aria-hidden="true" className={`fixed inset-y-0 z-30 hidden w-2 md:block ${right ? 'right-0' : 'left-0'}`}
           onPointerEnter={(event) => { if (event.pointerType === 'mouse') setEdgeOpen(true) }} />
         <button type="button" ref={collapsedButton} aria-label="Open sidebar" title="Open sidebar" onClick={toggleSidebar}
-          className={`fixed left-0 top-3 z-30 hidden rounded-r-lg border border-soft bg-[#eeede3] p-2 text-[var(--primary)] hover:bg-[#eaf0e8] ${edgeOpen ? '' : 'md:block'}`}>
+          className={`fixed top-3 z-30 hidden border border-soft bg-[var(--theme-background)] p-2 text-[var(--primary)] hover:bg-[var(--theme-tint)] ${right ? 'right-0 rounded-l-lg' : 'left-0 rounded-r-lg'} ${edgeOpen ? '' : 'md:block'}`}>
           <Icon name="sidebar" size={20} />
         </button>
       </>}
-      {!top && (!collapsed || edgeOpen) && <aside aria-label="Sidebar"
-        onPointerLeave={(event) => { if (collapsed && event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) setEdgeOpen(false) }}
-        onBlur={(event) => { if (collapsed && !event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(':hover')) setEdgeOpen(false) }}
+      {!horizontal && (!collapsed || edgeOpen) && <aside aria-label="Sidebar" data-side={right ? 'right' : 'left'}
+        onPointerLeave={(event) => { if (collapsed && event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement) && !document.activeElement?.closest('[aria-label="Account menu"]')) setEdgeOpen(false) }}
+        onBlur={(event) => { if (collapsed && !event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget?.closest?.('[aria-label="Account menu"]') && !event.currentTarget.matches(':hover')) setEdgeOpen(false) }}
         onKeyDown={(event) => { if (collapsed && event.key === 'Escape') { setEdgeOpen(false); requestAnimationFrame(() => collapsedButton.current?.focus()) } }}
-        className={`sidebar user-navigation-surface hidden flex-col gap-5 border-e border-soft px-4 pb-4 pt-5 md:flex ${collapsed ? 'sidebar-overlay' : ''}`}>
+        className={`sidebar user-navigation-surface hidden flex-col gap-5 border-soft px-4 pb-4 pt-5 md:flex ${right ? 'order-last border-s' : 'border-e'} ${collapsed ? 'sidebar-overlay' : ''}`}>
         <header className="flex shrink-0 items-center justify-between gap-2 px-1">
           <Wordmark size={33} />
           <button type="button" ref={sidebarButton} aria-label={collapsed ? 'Keep sidebar open' : 'Close sidebar'}
             title={collapsed ? 'Keep sidebar open' : 'Close sidebar'} onClick={toggleSidebar}
-            className="grid size-9 shrink-0 place-items-center rounded-lg border border-soft text-[#536354] hover:bg-current/5"><Icon name="sidebar" size={19} /></button>
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-soft text-[var(--theme-text)] hover:bg-current/5"><Icon name="sidebar" size={19} /></button>
         </header>
 
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-soft px-1 pb-3">
+          <div className="min-w-0">{!collapsed && <ActivityStreak activity={activity} pulseKey={streakPulseKey} />}</div>
+          <NavigationGrip position={navPosition} onDock={setNavPosition} />
+        </div>
         <div className="shrink-0"><UserNavigation onNavigate={() => setEdgeOpen(false)} /></div>
 
-        <div className="mt-auto shrink-0 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <ActivityStreak activity={activity} /><AiUsageIndicator compact />
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-soft pt-2">
-            <SoundToggle muted={muted} onToggle={toggleSound} />
-            <NavigationGrip position={navPosition} onDock={setNavPosition} />
-          </div>
-          <div className="flex items-center gap-1 border-t border-soft pt-3">
-            <Link to="/settings" onClick={() => setEdgeOpen(false)} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 no-underline hover:bg-current/5" aria-label="Open account settings">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e5c8b7] text-xs font-semibold text-[#294238]">{user.name?.slice(0, 1).toUpperCase() || 'Y'}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold">{user.name || 'Account'}</span>
-                {user.email && <span className="block truncate text-[10px] text-muted" title={user.email}>{user.email}</span>}
-              </span>
-            </Link>
-            <button type="button" onClick={signOut} disabled={isSigningOut} aria-label={isSigningOut ? 'Signing out' : 'Sign out'}
-              title="Sign out" className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-current/5 disabled:opacity-60"><Icon name="logout" /></button>
-          </div>
+        <div className="mt-auto flex shrink-0 items-center border-t border-soft pt-3">
+          {profileMenu(true, true)}
         </div>
-        {signOutError && <p role="alert" className="mt-2 text-xs text-[#a34f43]">Could not sign out. Try again.</p>}
+        {signOutError && <p role="alert" className="mt-2 text-xs text-[var(--theme-danger)]">Could not sign out. Try again.</p>}
       </aside>}
 
-      <div className="min-w-0 flex-1">
-        {top && <header className="user-navigation-surface hidden min-h-[72px] items-center justify-between gap-2 border-b border-soft px-4 md:flex lg:gap-4 lg:px-8">
+      <div className={`user-workspace min-w-0 flex-1 ${bottom ? 'md:pb-[72px]' : ''}`}>
+        {horizontal && <header className={`user-navigation-surface hidden h-[72px] shrink-0 items-center justify-between gap-2 border-soft px-4 md:flex lg:gap-4 lg:px-8 ${bottom ? 'fixed inset-x-0 bottom-0 z-40 border-t' : 'border-b'}`}>
           <div className="flex shrink-0 items-center gap-1">
-            <NavigationGrip position={navPosition} onDock={setNavPosition} />
             <Wordmark />
+            <NavigationGrip position={navPosition} onDock={setNavPosition} />
           </div>
           <UserNavigation horizontal />
-          <div className="flex shrink-0 items-center gap-1">
-            <AiUsageIndicator compact />
-            <ActivityStreak activity={activity} compact />
-            <SoundToggle muted={muted} onToggle={toggleSound} compact />
-            <Link to="/settings" className="hidden items-center gap-1.5 rounded-full text-xs text-muted no-underline lg:flex" aria-label="Open settings">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e5c8b7] font-semibold text-[#294238]">{user.name?.slice(0, 1).toUpperCase() || 'Y'}</span>
-              <span className="hidden max-w-24 truncate 2xl:block">{user.name || 'Your day'}</span>
-            </Link>
-            <button type="button" onClick={signOut} disabled={isSigningOut} aria-label="Sign out" title="Sign out" className="rounded-lg p-2 text-muted hover:bg-current/5"><Icon name="logout" /></button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ActivityStreak activity={activity} compact pulseKey={streakPulseKey} />
+            {languageIndicator}
+            {profileMenu()}
           </div>
         </header>}
-        <header className="user-navigation-surface flex h-[68px] items-center justify-between border-b border-[#deddd0] px-5 md:hidden">
-          <button type="button" onClick={() => setMobileOpen((open) => !open)} className="rounded-xl p-2 text-[#536354]" aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}>
+        <header className="user-navigation-surface flex h-[68px] items-center justify-between border-b border-[var(--theme-track)] px-5 md:hidden">
+          <button type="button" onClick={() => setMobileOpen((open) => !open)} className="rounded-xl p-2 text-[var(--theme-text)]" aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}>
             <Icon name={mobileOpen ? 'close' : 'menu'} size={19} />
           </button>
           <Wordmark />
-          <div className="flex items-center">
-            <SoundToggle muted={muted} onToggle={toggleSound} compact />
-            <Link to="/settings" className="rounded-xl p-2 text-muted" aria-label="Settings"><Icon name="settings" size={18} /></Link>
+          <div className="flex items-center gap-2">
+            <ActivityStreak activity={activity} compact pulseKey={streakPulseKey} />
+            {languageIndicator}
+            {profileMenu()}
           </div>
         </header>
-        <div className="user-navigation-surface flex items-center justify-between gap-2 border-b border-[#deddd0] px-5 py-2 md:hidden">
-          <AiUsageIndicator compact /><ActivityStreak activity={activity} />
-        </div>
 
-        {mobileOpen && <div className="user-navigation-surface fixed inset-0 z-40 overflow-y-auto p-6 text-[#253a30] md:hidden">
-          <div className="flex items-center justify-between"><Wordmark /><button type="button" onClick={() => setMobileOpen(false)} className="rounded-lg p-2 text-muted hover:bg-[#eaf0e8]" aria-label="Close navigation"><Icon name="close" /></button></div>
+        {mobileOpen && <div className="user-navigation-surface fixed inset-0 z-40 overflow-y-auto p-6 text-[var(--theme-text)] md:hidden">
+          <div className="flex items-center justify-between"><Wordmark /><button type="button" onClick={() => setMobileOpen(false)} className="rounded-lg p-2 text-muted hover:bg-[var(--theme-tint)]" aria-label="Close navigation"><Icon name="close" /></button></div>
           <div className="mt-12"><UserNavigation onNavigate={() => setMobileOpen(false)} /></div>
-          <div className="mt-4"><SoundToggle muted={muted} onToggle={toggleSound} /></div>
           <p className="mt-10 max-w-xs text-sm leading-6 text-muted">Your day is a guide, not a scorecard. Plans can change.</p>
-          <button type="button" onClick={signOut} className="mt-8 rounded-lg px-2 py-1 text-sm text-muted">Sign out</button>
         </div>}
 
         <main className="main-canvas min-h-[calc(100dvh-68px)]">
-          {signOutError && <p role="alert" className="mx-auto max-w-[1070px] px-5 pt-4 text-xs text-[#a34f43]">Could not sign out. Try again.</p>}
-          <Outlet context={{ muted, toggleSound, playSound, navPosition, setNavPosition,
-            habitCelebration: celebration?.large ? null : celebration, celebrateHabit, celebrateGoal }} />
+          {signOutError && <p role="alert" className="mx-auto max-w-[1070px] px-5 pt-4 text-xs text-[var(--theme-danger)]">Could not sign out. Try again.</p>}
+          <Outlet context={{ muted, toggleSound, soundPreferences, setSoundPreference, playSound, navPosition, setNavPosition, activity,
+            themes: themeSettings.themes, themeId: themeSettings.themeId, themeMode,
+            themeLoading: themeSettings.loading, themeSaving: themeSettings.saving, themeError: themeSettings.error,
+            selectTheme, setThemeMode, refreshThemes, collapsedSidebar: !horizontal && collapsed,
+            habitCelebration: celebration?.kind === 'habit' ? celebration : null,
+            goalCelebration: celebration?.kind === 'goal' ? celebration : null, celebrateHabit, celebrateGoal, celebrateDay,
+              celebrateActivity, celebrateTask, streakPulseKey }} />
         </main>
       </div>
     </div>

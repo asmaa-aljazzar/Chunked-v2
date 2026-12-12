@@ -1,23 +1,33 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
+const zones = [
+  { position: 'top', label: 'top bar', key: 'ArrowUp', area: 'inset-x-0 top-0 h-24', contains: ({ y }) => y <= 96 },
+  { position: 'right', label: 'right sidebar', key: 'ArrowRight', area: 'right-0 inset-y-24 w-[min(248px,30vw)]', contains: ({ x }) => x >= window.innerWidth - Math.min(248, window.innerWidth * 0.3) },
+  { position: 'bottom', label: 'bottom bar', key: 'ArrowDown', area: 'inset-x-0 bottom-0 h-24', contains: ({ y }) => y >= window.innerHeight - 96 },
+  { position: 'sidebar', label: 'left sidebar', key: 'ArrowLeft', area: 'left-0 inset-y-24 w-[min(248px,30vw)]', contains: ({ x }) => x <= Math.min(248, window.innerWidth * 0.3) },
+]
+
 export default function NavigationGrip({ position, onDock }) {
   const [drag, setDrag] = useState(null)
-  const toTop = position === 'sidebar'
-  const destination = toTop ? 'top bar' : 'sidebar'
-  const next = toTop ? 'top' : 'sidebar'
-  const dropTarget = ({ x, y }) => toTop
-    ? y >= 0 && y <= 96 && x >= 248 && x < window.innerWidth
-    : x >= 0 && x <= 248 && y >= 96 && y < window.innerHeight
+  const next = zones[(zones.findIndex((zone) => zone.position === position) + 1) % zones.length]
+  const dropTarget = (point) => {
+    if (point.x < 0 || point.x >= window.innerWidth || point.y < 0 || point.y >= window.innerHeight) return null
+    const candidates = point.y <= 96 || point.y >= window.innerHeight - 96
+      ? zones.filter((zone) => zone.position === 'top' || zone.position === 'bottom')
+      : zones.filter((zone) => zone.position === 'sidebar' || zone.position === 'right')
+    return candidates.find((zone) => zone.position !== position && zone.contains(point))
+  }
   const moving = drag && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) > 8
+  const nearbyZone = moving ? dropTarget(drag) : null
 
-  function dock() {
-    onDock(next)
+  function dock(zone) {
+    onDock(zone.position)
     requestAnimationFrame(() => document.querySelector('[data-navigation-grip]')?.focus())
   }
 
   return <>
-    <button type="button" data-navigation-grip aria-label={`Move navigation to ${destination}`} title={`Drag or click to move to ${destination}`}
+    <button type="button" data-navigation-grip aria-label="Move navigation" title={`Drag to an edge or click to move to the ${next.label}`}
       className={`grid size-9 shrink-0 touch-none place-items-center rounded-lg text-current hover:bg-current/10 ${moving ? 'cursor-grabbing!' : 'cursor-grab!'}`}
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return
@@ -33,24 +43,27 @@ export default function NavigationGrip({ position, onDock }) {
         const point = { x: event.clientX, y: event.clientY }
         const moved = Math.hypot(point.x - drag.startX, point.y - drag.startY) > 8
         setDrag(null)
-        if (!moved || dropTarget(point)) dock()
+        const target = moved ? dropTarget(point) : next
+        if (target) dock(target)
       }}
       onLostPointerCapture={() => setDrag(null)}
       onKeyDown={(event) => {
         if (drag && event.key === 'Escape') setDrag(null)
-        if (event.key === (toTop ? 'ArrowUp' : 'ArrowLeft')) {
+        const target = zones.find((zone) => zone.key === event.key && zone.position !== position)
+        if (target) {
           event.preventDefault()
-          dock()
+          setDrag(null)
+          dock(target)
         }
       }}
-      onClick={(event) => { if (event.detail === 0) dock() }}>
+      onClick={(event) => { if (event.detail === 0) dock(next) }}>
       <span aria-hidden="true" className="text-lg font-bold tracking-wider">::</span>
     </button>
     {moving && createPortal(<div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[60] overflow-hidden">
-      <div className={`absolute grid place-items-center border-2 border-dashed border-[#3f6e5d] text-sm font-semibold text-[#253a30] ${toTop ? 'inset-x-0 top-0 ml-[248px] h-24' : 'bottom-0 left-0 top-24 w-[248px]'} ${dropTarget(drag) ? 'bg-[#c5d9c8]/90' : 'bg-[#f6f5eb]/90'}`}>
-        Drop to move to the {destination}
-      </div>
-      <div className="absolute left-0 top-0 flex items-center gap-2 rounded-lg bg-[#263f33] px-3 py-2 text-xs font-medium text-[#f1efe4] shadow-lg"
+      {nearbyZone && <div className={`absolute grid place-items-center border-2 border-dashed border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_20%,var(--theme-surface))] px-3 text-center text-sm font-semibold text-[var(--theme-text)] ${nearbyZone.area}`}>
+        Drop to move to the {nearbyZone.label}
+      </div>}
+      <div className="absolute left-0 top-0 flex items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--theme-on-primary)] shadow-lg"
         style={{ transform: `translate(${drag.x + 10}px, ${drag.y + 10}px)` }}><span>::</span> Chunked navigation</div>
     </div>, document.body)}
   </>

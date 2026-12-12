@@ -35,6 +35,20 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_json_login_returns_the_signed_in_user_and_saved_mode(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        $settings = $user->settings()->firstOrNew([]);
+        $settings->theme_mode = 'dark';
+        $settings->save();
+
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertOk()
+            ->assertJsonPath('id', $user->id)
+            ->assertJsonPath('appearance.mode', 'dark');
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_users_can_logout(): void
     {
         $user = User::factory()->create();
@@ -56,5 +70,20 @@ class AuthenticationTest extends TestCase
             ->assertJsonPath('errors.email.0', 'Verify your email before signing in.');
 
         $this->assertGuest();
+    }
+
+    public function test_unverified_admins_can_sign_in_without_email_verification(): void
+    {
+        $admin = User::factory()->unverified()->create(['role' => 'admin']);
+
+        $this->postJson('/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])->assertOk()
+            ->assertJsonPath('id', $admin->id)
+            ->assertJsonPath('role', 'admin')
+            ->assertJsonPath('email_verified_at', null);
+
+        $this->assertAuthenticatedAs($admin);
     }
 }
