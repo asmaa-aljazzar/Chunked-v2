@@ -14,7 +14,7 @@ class DayTaskReviewTest extends TestCase
     {
         $this->travelTo(now('Asia/Amman')->setDate(2026, 12, 11)->setTime(12, 0));
         $user = User::factory()->create(['role' => 'user']);
-        $rhythm = $user->day_structures()->create(['name' => 'Weekday', 'type' => 'custom']);
+        $rhythm = $user->dayStructures()->create(['name' => 'Weekday', 'type' => 'custom']);
         $chunk = $rhythm->chunks()->create(['name' => 'Morning']);
         $first = $user->tasks()->create(['title' => 'First', 'planned_date' => '2026-12-09', 'chunk_id' => $chunk->id]);
         $second = $user->tasks()->create(['title' => 'Second', 'planned_date' => '2026-12-10']);
@@ -38,9 +38,9 @@ class DayTaskReviewTest extends TestCase
     public function test_rollover_keeps_one_task_with_its_chunk_and_stops_after_completion_or_unpinning(): void
     {
         $user = User::factory()->create(['role' => 'user']);
-        $rhythm = $user->day_structures()->create(['name' => 'Weekday', 'type' => 'custom']);
+        $rhythm = $user->dayStructures()->create(['name' => 'Weekday', 'type' => 'custom']);
         $chunk = $rhythm->chunks()->create(['name' => 'Morning']);
-        $user->active_day_structure()->associate($rhythm)->save();
+        $user->activeDayStructure()->associate($rhythm)->save();
         $pinned = $user->tasks()->create([
             'title' => 'Keep working', 'planned_date' => '2026-12-08', 'pinned' => true, 'chunk_id' => $chunk->id,
         ]);
@@ -96,5 +96,55 @@ class DayTaskReviewTest extends TestCase
         ]])->assertOk()->assertJsonPath('tasks.0.pinned', true);
         $this->postJson('/api/tasks/carry-pinned', ['today' => '2026-12-11'])->assertNoContent();
         $this->assertSame('2026-12-11', $keep->fresh()->planned_date->toDateString());
+    }
+
+    public function test_bulk_delete_can_remove_completed_tasks(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        $task = $user->tasks()->create([
+            'title' => 'Completed task',
+            'planned_date' => '2026-12-10',
+            'completed_at' => now(),
+        ]);
+
+        $this->actingAs($user)->patchJson('/api/tasks/review', ['tasks' => [
+            ['id' => $task->id, 'delete' => true],
+        ]])->assertOk()->assertJsonPath('deleted_ids.0', $task->id);
+
+        $this->assertSoftDeleted('tasks', ['id' => $task->id]);
+    }
+
+    public function test_checklist_progress_completes_the_parent_only_after_every_step(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        $other = User::factory()->create(['role' => 'user']);
+        $taskId = $this->actingAs($user)->postJson('/api/tasks', [
+            'title' => 'Prepare the presentation',
+            'planned_date' => '2026-12-12',
+            'checklist_items' => [
+                ['title' => 'Gather the key numbers'],
+                ['title' => 'Review the draft'],
+                ['title' => 'Prepare the slides'],
+                ['title' => 'Practice the introduction'],
+            ],
+        ])->assertCreated()->assertJsonCount(4, 'checklist_items')->json('id');
+        $steps = $this->getJson('/api/tasks?planned_date=2026-12-12')->assertOk()->json('tasks.0.checklist_items');
+        $this->patchJson("/api/tasks/{$taskId}", ['completed_at' => now()->toIso8601String()])
+            ->assertUnprocessable();
+        $this->actingAs($other)->patchJson("/api/tasks/{$taskId}/checklist/{$steps[0]['id']}", ['completed' => true])->assertNotFound();
+
+        $this->actingAs($user)->patchJson("/api/tasks/{$taskId}/checklist/{$steps[0]['id']}", ['completed' => true])
+            ->assertOk()->assertJsonPath('completed_at', null);
+        $this->patchJson("/api/tasks/{$taskId}/checklist/{$steps[1]['id']}", ['completed' => true])
+            ->assertOk()->assertJsonPath('completed_at', null);
+        $this->patchJson("/api/tasks/{$taskId}/checklist/{$steps[2]['id']}", ['completed' => true])
+            ->assertOk()->assertJsonPath('completed_at', null);
+        $this->patchJson("/api/tasks/{$taskId}/checklist/{$steps[3]['id']}", ['completed' => true])
+            ->assertOk()->assertJsonPath('checklist_items.3.completed_at', fn ($value) => $value !== null);
+        $this->assertNotNull($user->tasks()->findOrFail($taskId)->completed_at);
+
+        $this->patchJson("/api/tasks/{$taskId}/checklist/{$steps[0]['id']}", ['completed' => false])
+            ->assertOk()->assertJsonPath('completed_at', null);
+        $this->assertNull($user->tasks()->findOrFail($taskId)->completed_at);
     }
 }

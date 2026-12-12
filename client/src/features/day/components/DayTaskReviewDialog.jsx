@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import Modal from '../../../components/ui/Modal'
+import CollapsedSidebarStreak from '../../../components/user/CollapsedSidebarStreak'
+import SproutMascot from '../../../components/user/SproutMascot'
 import Select from '../../../components/ui/Select'
 import Icon from '../../../components/ui/Icon'
 import Pagination from '../../../components/ui/Pagination'
@@ -10,9 +12,9 @@ import { longDate } from '../dayData'
 import { suggestPlacement } from '../suggestPlacement'
 
 const buttonBase = 'min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-50'
-const button = `${buttonBase} border-[#c2d0be] bg-[#eaf0e8] text-[#345a47] hover:bg-[#dfe9da]`
-const primaryButton = `${buttonBase} border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[#345a47]`
-const card = 'border border-[var(--primary)] bg-[#f0f4ed]'
+const button = `${buttonBase} border-[var(--theme-control-border)] bg-[var(--theme-tint)] text-[var(--theme-ink)] hover:bg-[var(--theme-tint-strong)]`
+const primaryButton = `${buttonBase} border-[var(--primary)] bg-[var(--primary)] text-[var(--theme-on-primary)] hover:bg-[var(--theme-ink)]`
+const card = 'border border-[var(--primary)] bg-[var(--theme-tint)]'
 const rowButton = 'flex w-full items-center rounded-lg px-2 py-2 text-left text-sm hover:bg-current/5 disabled:opacity-50'
 const shortDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
@@ -105,7 +107,7 @@ function ReviewActions({ currentChunk, disabled, onApply, overdueReview }) {
     ['delete', 'Delete'],
   ]
   return <div className="mt-4 grid gap-2">
-    {actions.map(([action, label]) => <button key={action} type="button" className={`${rowButton} border [overflow-wrap:anywhere] ${action === 'delete' ? 'border-[#d9aaa0] bg-[#f6e9e4] text-[#873e34]' : 'border-[#c2d0be] bg-[#eaf0e8] text-[#345a47]'}`} disabled={disabled} onClick={() => onApply(action)}>{label}</button>)}
+    {actions.map(([action, label]) => <button key={action} type="button" className={`${rowButton} border [overflow-wrap:anywhere] ${action === 'delete' ? 'border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] text-[var(--theme-danger)]' : 'border-[var(--theme-control-border)] bg-[var(--theme-tint)] text-[var(--theme-ink)]'}`} disabled={disabled} onClick={() => onApply(action)}>{label}</button>)}
   </div>
 }
 
@@ -120,6 +122,8 @@ export default function DayTaskReviewDialog({
   const setOpenDate = onDateChange ?? setDialogDate
   const [taskId, setTaskId] = useState(null)
   const [showBulkActions, setShowBulkActions] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [destinationChunk, setDestinationChunk] = useState(null)
   const [proposals, setProposals] = useState(null)
   const [suggestionStatus, setSuggestionStatus] = useState('idle')
   const [suggestionError, setSuggestionError] = useState('')
@@ -141,7 +145,8 @@ export default function DayTaskReviewDialog({
   const visibleTasks = showingDate ? groups.get(openDate) ?? [] : reviewTasks
   const busy = saving || suggestionStatus === 'loading'
   const actionTasks = activeTask ? [activeTask] : showBulkActions && selected.length ? selected : null
-  const heading = preview ? 'Placement preview' : actionTasks ? (activeTask ? 'Task actions' : `Actions for ${selected.length} selected`) : showingDate ? 'Tasks' : title
+  const choosingDestination = actionTasks && destinationChunk !== null
+  const heading = preview ? 'Placement preview' : choosingDestination ? 'Move to today' : actionTasks ? (activeTask ? 'Task actions' : `Actions for ${selected.length} selected`) : showingDate ? 'Tasks' : title
   const actionDate = activeTask?.plannedDate ?? (showingDate && actionTasks?.every((task) => task.plannedDate === openDate) ? openDate : null)
   const dateAside = showingDate && !preview && !actionTasks && (
     openDate ? <time dateTime={openDate} className="ml-auto text-right text-xs text-muted">{shortDate.format(new Date(`${openDate}T12:00:00`))}</time>
@@ -155,8 +160,15 @@ export default function DayTaskReviewDialog({
     previousHeading.current = heading
   }, [heading])
 
-  async function applyAction(action) {
-    if (action === 'delete' && !window.confirm(`Delete ${actionTasks.length === 1 ? 'this task' : `${actionTasks.length} tasks`}?`)) return
+  async function applyAction(action, confirmed = false) {
+    if (action === 'today' && !confirmed) {
+      setDestinationChunk('')
+      return
+    }
+    if (action === 'delete' && !confirmed) {
+      setConfirmingDelete(true)
+      return
+    }
     const saved = await onApply(actionTasks.map(({ id }) => {
       switch (action) {
         case 'done': return { id, markDone: true }
@@ -164,7 +176,7 @@ export default function DayTaskReviewDialog({
         case 'unschedule': return { id, plannedDate: null, chunkId: null, pinned: false }
         case 'pin': return { id, plannedDate: today, pinned: true, chunkId: currentChunk?.id ?? null }
         case 'current': return { id, plannedDate: today, chunkId: currentChunk.id }
-        default: return { id, plannedDate: today, chunkId: null }
+        default: return { id, plannedDate: today, chunkId: chunks.find((chunk) => String(chunk.id) === destinationChunk)?.id ?? null }
       }
     }))
     if (saved) {
@@ -172,6 +184,8 @@ export default function DayTaskReviewDialog({
       setTaskId(null)
       setShowBulkActions(false)
       setSelectedIds([])
+      setConfirmingDelete(false)
+      setDestinationChunk(null)
     }
   }
 
@@ -225,12 +239,33 @@ export default function DayTaskReviewDialog({
           <button type="button" className={button} disabled={saving} onClick={() => setProposals(null)}>Discard preview</button>
           <button type="button" className={primaryButton} disabled={saving || !preview.length} onClick={confirmSuggestions}>Confirm and apply</button>
         </div>
+      </> : choosingDestination ? <>
+        <label className="mt-4 block text-xs font-semibold">
+          Today's chunk
+          <Select className="mt-2" value={destinationChunk} disabled={saving} onChange={(event) => setDestinationChunk(event.target.value)}>
+            <option value="">Unassigned</option>
+            {chunks.map((chunk) => <option key={chunk.id} value={String(chunk.id)}>{chunk.name}{chunk.id === currentChunk?.id ? ' (current)' : ''}</option>)}
+          </Select>
+        </label>
+        <div className="mt-4 flex flex-wrap justify-between gap-2">
+          <button type="button" className={button} disabled={saving} onClick={() => setDestinationChunk(null)}>Back to actions</button>
+          <button type="button" className={primaryButton} disabled={saving} onClick={() => applyAction('today', true)}>
+            {actionTasks.length === 1 ? 'Move task' : `Move ${actionTasks.length} tasks`}
+          </button>
+        </div>
       </> : actionTasks ? <>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {suggestButton}
           {overdueReview && <SeeDayLink date={actionDate} asPage={asPage} busy={busy} />}
         </div>
         {suggestionFeedback}
+        {confirmingDelete && <div role="alertdialog" aria-label="Confirm task deletion" className="mt-3 rounded-xl border border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] p-4">
+          <p className="m-0 text-sm text-[var(--theme-danger)]">Delete {actionTasks.length === 1 ? 'this task' : `these ${actionTasks.length} tasks`}? This cannot be undone.</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <button type="button" className={button} disabled={busy} onClick={() => setConfirmingDelete(false)}>Cancel</button>
+            <button type="button" className={`${buttonBase} border-[var(--theme-danger)] bg-[var(--theme-danger)] text-[var(--theme-surface)]`} disabled={busy} onClick={() => applyAction('delete', true)}>Delete</button>
+          </div>
+        </div>}
         {activeTask && <div className="mt-3 rounded-lg bg-current/5 p-3">
           <h3 className="whitespace-pre-wrap text-sm font-semibold [overflow-wrap:anywhere]">{activeTask.title}</h3>
           <p className="mt-1 text-xs text-muted">{activeTask.chunkName ?? 'Unassigned'}</p>
@@ -278,9 +313,13 @@ export default function DayTaskReviewDialog({
     </div>
   )
 
-  if (asPage) return <section className="rounded-2xl border border-soft bg-[#fffefb] p-4 sm:p-6">
+  if (asPage) return <section className="rounded-2xl border border-soft bg-[var(--theme-surface)] p-4 sm:p-6">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h1 className="m-0 text-xl font-semibold">{heading}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="m-0 text-xl font-semibold">{heading}</h1>
+        <CollapsedSidebarStreak />
+        <SproutMascot />
+      </div>
       {dateAside}
     </div>
     {content}

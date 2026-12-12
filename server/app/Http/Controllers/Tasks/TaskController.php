@@ -67,7 +67,7 @@ class TaskController extends Controller
             if ($tasks->isEmpty()) {
                 return;
             }
-            $activeStructure = $user->day_structures()->find($user->active_day_structure_id);
+            $activeStructure = $user->dayStructures()->find($user->active_day_structure_id);
             $activeChunks = $activeStructure?->chunks()->pluck('id');
             foreach ($tasks as $task) {
                 $changes = ['planned_date' => $data['today']];
@@ -106,23 +106,25 @@ class TaskController extends Controller
             $deleted = [];
             foreach ($data['tasks'] as $change) {
                 $task = $tasks[$change['id']];
+                if ($change['delete'] ?? false) {
+                    abort_unless(count($change) === 2, 422, 'Delete cannot be combined with another action on the same task.');
+                    $task->delete();
+                    $deleted[] = $task->id;
+                    continue;
+                }
                 abort_if($task->completed_at !== null, 409, 'This task has already been completed. Reload your day.');
                 if ($change['mark_done'] ?? false) {
                     abort_unless(count($change) === 2, 422, 'Mark done cannot be combined with another action on the same task.');
                     abort_unless($task->planned_date && $task->planned_date->toDateString() < $today && ! $task->pinned,
                         409, 'Only overdue tasks can be marked done here.');
+                    abort_if($task->checklistItems()->whereNull('completed_at')->exists(), 409, 'Complete every checklist step before marking this task done.');
                     $this->updateTask($task, ['completed_at' => now()]);
-                    $updated[] = $task->load('goal');
-                    continue;
-                }
-                if ($change['delete'] ?? false) {
-                    $task->delete();
-                    $deleted[] = $task->id;
+                    $updated[] = $task->load(['goal', 'checklistItems']);
                     continue;
                 }
                 unset($change['id'], $change['delete'], $change['mark_done']);
                 $this->updateTask($task, $change);
-                $updated[] = $task->load('goal');
+                $updated[] = $task->load(['goal', 'checklistItems']);
             }
 
             return ['tasks' => $updated, 'deleted_ids' => $deleted];
@@ -146,11 +148,17 @@ class TaskController extends Controller
             : null;
 
         // Create the task through the user's relationship so user_id is assigned automatically.
-        $task = $user->tasks()->create([
-            ...$data,
-            'pinned' => empty($data['completed_at']) && ($data['pinned'] ?? false),
-            'chunk_name_snapshot' => $chunk?->name,
-        ]);
+        $checklistItems = $data['checklist_items'] ?? [];
+        unset($data['checklist_items']);
+        $task = DB::transaction(function () use ($user, $data, $chunk, $checklistItems) {
+            $task = $user->tasks()->create([
+                ...$data,
+                'pinned' => empty($data['completed_at']) && ($data['pinned'] ?? false),
+                'chunk_name_snapshot' => $chunk?->name,
+            ]);
+            $this->syncChecklistItems($task, $checklistItems);
+            return $task;
+        });
 
         return response()->json($task->load(['chunk', 'goal', 'checklistItems']), 201);
     }
@@ -176,13 +184,17 @@ class TaskController extends Controller
             'title.max' => 'Keep the task title within :max characters. Put longer details in the description.',
         ]);
 
-        $this->updateTask($task, $data);
+        DB::transaction(function () use ($task, $data) {
+            $this->updateTask($task, $data);
+        });
 
         return response()->json($task->load(['chunk', 'goal', 'checklistItems']));
     }
 
     private function updateTask(Task $task, array $data): void
     {
+        $checklistItems = $data['checklist_items'] ?? null;
+        unset($data['checklist_items']);
         // Refresh the saved chunk name only when the task's chunk is changed.
         if (array_key_exists('chunk_id', $data)) {
             $chunk = $data['chunk_id'] === null
@@ -194,10 +206,50 @@ class TaskController extends Controller
 
         // Save the permitted changes and return the task with its related data.
         $task->fill($data);
-        if ($task->completed_at !== null) {
+        if (array_key_exists('completed_at', $data) && $task->completed_at !== null) {
+            $hasIncompleteStep = $checklistItems !== null
+                ? collect($checklistItems)->contains(fn ($item) => ! ($item['completed'] ?? false))
+                : $task->checklistItems()->whereNull('completed_at')->exists();
+            abort_if($hasIncompleteStep, 422, 'Complete every checklist step before marking this task done.');
             $task->pinned = false;
         }
         $task->save();
+        if ($checklistItems !== null) {
+            $this->syncChecklistItems($task, $checklistItems);
+        }
+    }
+
+    private function syncChecklistItems(Task $task, array $items): void
+    {
+        $existing = $task->checklistItems()->lockForUpdate()->get()->keyBy('id');
+        $retained = [];
+        foreach ($items as $index => $item) {
+            if (isset($item['id'])) {
+                abort_unless($existing->has($item['id']), 422, 'A checklist step does not belong to this task.');
+                $checklistItem = $existing->get($item['id']);
+                $checklistItem->title = $item['title'];
+                $checklistItem->sort_order = $index;
+                $checklistItem->completed_at = ($item['completed'] ?? false)
+                    ? ($checklistItem->completed_at ?? now())
+                    : null;
+                $checklistItem->save();
+            } else {
+                $checklistItem = $task->checklistItems()->create([
+                    'title' => $item['title'],
+                    'sort_order' => $index,
+                    'completed_at' => ($item['completed'] ?? false) ? now() : null,
+                ]);
+            }
+            $retained[] = $checklistItem->id;
+        }
+        $task->checklistItems()->whereNotIn('id', $retained ?: [0])->delete();
+
+        if ($retained) {
+            $allComplete = ! $task->checklistItems()->whereNull('completed_at')->exists();
+            $task->completed_at = $allComplete ? ($task->completed_at ?? now()) : null;
+            if ($allComplete) $task->pinned = false;
+            $task->save();
+        }
     }
 
     // Soft-delete a task owned by the signed-in user.
@@ -241,6 +293,11 @@ class TaskController extends Controller
             'priority' => ['sometimes', 'required', Rule::in(['low', 'medium', 'high'])],
             'completed_at' => ['sometimes', 'nullable', 'date'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
+            'checklist_items' => ['sometimes', 'array', 'max:50'],
+            'checklist_items.*' => ['required', 'array:id,title,completed'],
+            'checklist_items.*.id' => ['sometimes', 'integer', 'distinct'],
+            'checklist_items.*.title' => ['required', 'string', 'max:120'],
+            'checklist_items.*.completed' => ['sometimes', 'boolean'],
         ];
     }
 }

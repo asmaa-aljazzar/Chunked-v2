@@ -1,31 +1,81 @@
+import { useState } from 'react'
 import Icon from '../../../components/ui/Icon'
+import Modal from '../../../components/ui/Modal'
 import DropdownMenu from '../../../components/ui/DropdownMenu'
+import usePagination from '../../../hooks/usePagination'
+import Pagination from '../../../components/ui/Pagination'
+import TaskStepCheckbox from './TaskStepCheckbox'
 
-export default function TaskRow({ task, compact = false, fixedHeight = false, onToggle, onEdit, onReview, onRemove, onDuplicate }) {
+export default function TaskRow({ task, compact = false, fixedHeight = false, shining = false, selectionMode = false, selected = false, onSelect, onToggle, onToggleChecklist, onEdit, onReview, onRemove, onDuplicate }) {
+  const [checklistInset, setChecklistInset] = useState(null)
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false)
+  const checklistItems = task.checklistItems ?? []
+  const completedSteps = checklistItems.filter((item) => item.completedAt).length
+  const checklistBlocked = checklistItems.length > 0 && completedSteps < checklistItems.length && !task.completedAt
+  const { items: visibleSteps, controls } = usePagination(checklistItems, 3)
   return (
-    <div className={`group relative flex min-w-0 items-start gap-3 rounded-xl ps-[41px] pe-2.5 ${fixedHeight ? 'h-[var(--task-row-height)] py-1.5' : 'py-3'} ${compact ? 'hover:bg-[#eeeee5]/70' : 'hover:bg-[#eeeee5]/50'}`}>
-      <button type="button" onClick={task.completionPending ? undefined : onToggle} aria-label={task.completedAt ? `Mark ${task.title} incomplete` : `Complete ${task.title}`} aria-pressed={Boolean(task.completedAt)} aria-disabled={task.completionPending || undefined} aria-busy={task.completionPending || undefined} className="group/checkbox absolute inset-0 rounded-xl">
-        <span aria-hidden="true" className={`absolute start-2.5 grid size-[19px] place-items-center rounded-full border transition-transform group-active/checkbox:scale-95 ${fixedHeight ? 'top-2' : 'top-3.5'} ${task.completedAt ? 'border-[#3f6e5d] bg-[#3f6e5d] text-white' : 'border-[#b7c0b4] text-transparent group-hover/checkbox:border-[#3f6e5d]'}`}>
+    <div className={`relative flex min-w-0 gap-3 rounded-xl transition-colors motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--primary)_8%,var(--theme-surface,#fffefb))] ${fixedHeight && !confirmingRemoval ? 'h-[var(--task-row-height)] items-center py-1.5' : 'items-start py-3'} ${selectionMode ? 'ps-[62px]' : 'ps-[41px]'} pe-2.5 ${checklistItems.length ? 'bg-[var(--theme-surface)]' : ''} ${shining ? 'task-shine-once' : ''}`}>
+      {!selectionMode && checklistItems.length > 0 && <button type="button" aria-haspopup="dialog" aria-label={`View steps for ${task.title}`}
+        onClick={(event) => {
+          const chunk = event.currentTarget.closest('section')
+          setChecklistInset(chunk ? window.innerWidth - chunk.getBoundingClientRect().right : 16)
+        }} className="absolute inset-0 rounded-xl" />}
+      {!selectionMode && <button type="button" onClick={onToggle} disabled={task.completionPending || checklistBlocked} aria-label={checklistBlocked ? `Complete all steps before finishing ${task.title}` : task.completedAt ? `Mark ${task.title} incomplete` : `Complete ${task.title}`} aria-pressed={Boolean(task.completedAt)} aria-busy={task.completionPending || undefined}
+        className={`group/checkbox absolute rounded-xl ${checklistItems.length ? 'inset-y-0 start-0 w-[41px] disabled:pointer-events-none' : 'inset-0'}`}>
+        <span aria-hidden="true" className={`absolute start-2.5 top-1/2 grid size-[19px] -translate-y-1/2 place-items-center rounded-full border transition-transform group-active/checkbox:scale-95 ${task.completedAt ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--theme-on-primary)]' : 'border-[var(--theme-control-border)] text-transparent group-hover/checkbox:border-[var(--primary)]'}`}>
           {task.completedAt && <Icon name="check" size={12} strokeWidth={2.5} />}
         </span>
-      </button>
+      </button>}
+      {selectionMode && <input type="checkbox" checked={selected} disabled={task.completionPending} onChange={(event) => onSelect(event.target.checked)}
+        aria-label={`Select ${task.title} for deletion`} className="pointer-events-auto absolute start-[10px] top-1/2 z-20 size-4 -translate-y-1/2 accent-[var(--primary)]" />}
 
       <div className="pointer-events-none relative z-10 min-w-0 flex-1">
-        <button type="button" onClick={onEdit} aria-label={`Edit ${task.title}`} disabled={task.completionPending} className="pointer-events-auto block w-fit max-w-full rounded-sm text-left hover:underline">
-          <span className={`line-clamp-2 [overflow-wrap:anywhere] text-[13px] ${fixedHeight ? 'leading-4' : 'leading-5'} ${task.completedAt ? 'text-muted line-through decoration-[#9aa398]' : 'text-[#253a30]'}`}>{task.title}{task.pinned && <span className="ml-2 text-[10px] text-muted">Pinned</span>}</span>
-        </button>
+        <div className="flex items-start gap-1">
+          {checklistItems.length > 0 && !selectionMode && <span aria-hidden="true" className="mt-0.5 grid size-6 shrink-0 place-items-center text-muted"><Icon name="chevron-right" size={15} /></span>}
+          <div className="min-w-0 flex-1">
+            <button type="button" onClick={onEdit} aria-label={`Edit ${task.title}`} disabled={task.completionPending} className="pointer-events-auto block w-fit max-w-full rounded-lg px-2 py-0.5 text-left">
+              <span className={`line-clamp-2 [overflow-wrap:anywhere] text-[13px] ${fixedHeight ? 'leading-4' : 'leading-5'} ${task.completedAt ? 'text-muted line-through decoration-[var(--theme-control-border)]' : 'text-[var(--theme-text)]'}`}>{task.title}{task.pinned && <span className="ml-2 text-[10px] text-muted">Pinned</span>}</span>
+            </button>
+            {checklistItems.length > 0 && <div className="mt-1 flex items-center gap-2" aria-label={`${completedSteps} of ${checklistItems.length} steps complete`}>
+              <div className="flex min-w-0 flex-1 gap-1" role="progressbar" aria-valuemin={0} aria-valuemax={checklistItems.length} aria-valuenow={completedSteps} aria-label="Task steps progress">
+                {checklistItems.map((item, index) => <span key={item.id ?? index} aria-hidden="true" className={`h-1.5 min-w-0 flex-1 rounded-full ${item.completedAt ? 'bg-[var(--primary)]' : 'bg-[var(--theme-track)]'}`} />)}
+              </div>
+              <span className="shrink-0 text-[9px] tabular-nums text-muted">{completedSteps}/{checklistItems.length}</span>
+            </div>}
+          </div>
+        </div>
         {task.description && !compact && <span className="mt-1 line-clamp-2 [overflow-wrap:anywhere] text-[11px] text-muted">{task.description}</span>}
-        {task.goalTitle && <span className={`mt-1 text-[10px] font-medium text-[#52755b] ${fixedHeight ? 'line-clamp-1 leading-3' : 'block'}`}>Goal: {task.goalTitle}</span>}
+        {task.goalTitle && <span className={`mt-1 text-[10px] font-medium text-[var(--primary)] ${fixedHeight ? 'line-clamp-1 leading-3' : 'block'}`}>Goal: {task.goalTitle}</span>}
+        {checklistInset != null && checklistItems.length > 0 && <Modal eyebrow="Checklist" title={task.title}
+          titleClassName="mt-2 text-lg font-semibold" className="max-w-sm" rightInset={checklistInset} onClose={() => setChecklistInset(null)}>
+          <p className="mb-3 mt-1 text-xs text-muted">{completedSteps} of {checklistItems.length} steps complete</p>
+          <ul className="m-0 list-none space-y-1 p-0">{visibleSteps.map((item) => <li key={item.id} className="rounded-lg border border-soft">
+            <label className="flex min-h-10 min-w-0 cursor-pointer items-start gap-2 px-3 py-2.5">
+            <TaskStepCheckbox checked={Boolean(item.completedAt)} disabled={Boolean(task.pendingSteps?.[item.id] || (task.completionPending && !task.pendingSteps))}
+              onChange={(event) => onToggleChecklist(item, event.target.checked)} aria-label={item.title} />
+            <span className={`min-w-0 flex-1 text-xs ${item.completedAt ? 'text-muted line-through' : 'text-[var(--theme-text)]'}`}>{item.title}</span>
+            </label>
+          </li>)}</ul>
+          {checklistItems.length > 3 && <Pagination {...controls} label={`${task.title} steps`} />}
+          <button type="button" onClick={() => setChecklistInset(null)} className="mt-4 min-h-9 rounded-lg border border-soft px-3 text-xs hover:bg-current/5">Close</button>
+        </Modal>}
+        {confirmingRemoval && <div role="alertdialog" aria-label={`Confirm deleting ${task.title}`} className="pointer-events-auto mt-2 rounded-lg border border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] p-3">
+          <p className="m-0 text-xs text-[var(--theme-danger)]">Delete “{task.title}”?</p>
+          <div className="mt-2 flex justify-end gap-2">
+            <button type="button" onClick={() => setConfirmingRemoval(false)} className="min-h-8 rounded-md px-2 text-[11px] text-muted hover:bg-[var(--theme-tint)]">Cancel</button>
+            <button type="button" onClick={() => { setConfirmingRemoval(false); onRemove() }} className="min-h-8 rounded-md bg-[var(--theme-danger)] px-3 text-[11px] font-semibold text-[var(--theme-surface)]">Delete</button>
+          </div>
+        </div>}
       </div>
 
-      {task.priority === 'high' && <span className="pointer-events-none relative mt-1 shrink-0 rounded-full bg-[#f2e4d9] px-2 py-1 text-[9px] font-medium text-[#96654e]">Important</span>}
+      {task.priority === 'high' && <span className="pointer-events-none relative mt-1 shrink-0 rounded-full bg-[var(--theme-accent-tint)] px-2 py-1 text-[9px] font-medium text-[var(--theme-ink)]">Important</span>}
 
-      <div className="relative z-10 shrink-0"><DropdownMenu portal={fixedHeight} label={`Options for ${task.title}`} items={[
+      <div className="relative z-10 shrink-0"><DropdownMenu portal={compact} label={`Options for ${task.title}`} items={[
         { label: 'Edit task', onSelect: onEdit, disabled: task.completionPending },
         { label: 'Duplicate task', icon: 'plus', onSelect: onDuplicate },
         { label: 'View details', onSelect: onReview, disabled: task.completionPending },
-        { label: task.completedAt ? 'Mark as unfinished' : 'Mark as done', onSelect: onToggle, disabled: task.completionPending },
-        { label: 'Let it go', icon: 'trash', danger: true, onSelect: onRemove, disabled: task.completionPending },
+        { label: task.completedAt ? 'Mark as unfinished' : 'Mark as done', onSelect: onToggle, disabled: task.completionPending || checklistBlocked },
+        { label: 'Let it go', icon: 'trash', danger: true, onSelect: () => setConfirmingRemoval(true), disabled: task.completionPending },
       ]} /></div>
     </div>
   )
