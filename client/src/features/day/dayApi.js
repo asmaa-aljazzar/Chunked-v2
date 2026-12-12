@@ -31,6 +31,12 @@ export function toTask(task) {
     priority: task.priority,
     completedAt: task.completed_at,
     sortOrder: task.sort_order,
+    checklistItems: (task.checklist_items ?? []).map((item) => ({
+      id: item.id,
+      title: item.title,
+      completedAt: item.completed_at,
+      sortOrder: item.sort_order,
+    })).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id),
   }
 }
 
@@ -40,9 +46,17 @@ export function toTaskInput(task) {
     chunkId: 'chunk_id', priority: 'priority', completedAt: 'completed_at',
     goalId: 'goal_id', pinned: 'pinned',
   }
-  return Object.fromEntries(Object.entries(fields)
+  const mapped = Object.fromEntries(Object.entries(fields)
     .filter(([key]) => Object.hasOwn(task, key))
     .map(([key, field]) => [field, ['chunkId', 'goalId'].includes(key) ? (task[key] === '' || task[key] == null ? null : Number(task[key])) : task[key]]))
+  if (Object.hasOwn(task, 'checklistItems')) {
+    mapped.checklist_items = task.checklistItems.map((item) => ({
+      ...(item.id == null ? {} : { id: item.id }),
+      title: item.title.trim(),
+      completed: Boolean(item.completedAt ?? item.completed),
+    }))
+  }
+  return mapped
 }
 
 export function dayRequestError(error, fallback) {
@@ -54,17 +68,17 @@ export function dayRequestError(error, fallback) {
   if (status === 404) return { message: 'This item is no longer available. Reload your day and try again.', errors: {} }
   if (status === 422) {
     const errors = error.response.data.errors ?? {}
-    return { message: Object.values(errors).flat()[0] ?? 'Please check the details and try again.', errors }
+    return { message: Object.values(errors).flat()[0] ?? error.response.data.message ?? 'Please check the details and try again.', errors }
   }
   return { message: fallback, errors: {} }
 }
 
 export async function loadDay(date, signal, includeStructure, isToday) {
-  if (isToday) await api.post('/api/tasks/carry-pinned', { today: date }, { signal })
-  const tasksRequest = api.get('/api/tasks', {
+  const rollover = isToday ? api.post('/api/tasks/carry-pinned', { today: date }, { signal }) : Promise.resolve()
+  const tasksRequest = rollover.then(() => api.get('/api/tasks', {
     params: { planned_date: date, overdue_before: isToday ? date : undefined },
     signal,
-  }).then(({ data }) => ({
+  })).then(({ data }) => ({
     tasks: data.tasks.map(toTask),
     ...(isToday ? {
       overdueTasks: data.overdue_tasks.map(toTask),

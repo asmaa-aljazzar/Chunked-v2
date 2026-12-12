@@ -52,11 +52,13 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
-    public function day_structures (): HasMany{
+    public function dayStructures(): HasMany
+    {
         return $this->hasMany(DayStructure::class);
     }
 
-    public function active_day_structure (): BelongsTo{
+    public function activeDayStructure(): BelongsTo
+    {
         return $this->belongsTo(DayStructure::class, 'active_day_structure_id');
     }
 
@@ -108,5 +110,28 @@ class User extends Authenticatable implements MustVerifyEmail
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);
+    }
+
+    public function hasPremiumSubscription(): bool
+    {
+        return $this->activePaidSubscriptions()->exists();
+    }
+
+    public function activePaidPlanIds(): array
+    {
+        return $this->activePaidSubscriptions()->pluck('plan_id')->all();
+    }
+
+    private function activePaidSubscriptions(): HasMany
+    {
+        return $this->subscriptions()
+            ->where('status', 'active')
+            ->where(function ($query) {
+                $query->whereNull('starts_at')->orWhere('starts_at', '<=', now());
+            })
+            ->where(function ($query) {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>=', now());
+            })
+            ->whereHas('plan', fn ($query) => $query->where('is_active', true)->where('price', '>', 0));
     }
 }

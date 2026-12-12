@@ -51,7 +51,7 @@ export default function PasswordInput({ label, name, autoComplete, error, descri
         </button>
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--theme-danger,#a34f43)]">{error}</p>}
     </div>
   )
 }

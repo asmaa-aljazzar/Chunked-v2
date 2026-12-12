@@ -45,7 +45,7 @@ class LoginRequest extends FormRequest
         if (! Auth::attemptWhen(
             $this->only('email', 'password'),
             function ($user): bool {
-                if (! $user->hasVerifiedEmail()) {
+                if ($user->role !== 'admin' && ! $user->hasVerifiedEmail()) {
                     throw ValidationException::withMessages([
                         'email' => 'Verify your email before signing in.',
                     ]);

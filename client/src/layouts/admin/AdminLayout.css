@@ -202,6 +202,30 @@
   padding-inline-end: 0.75rem;
 }
 
+.admin-theme-gallery {
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.admin-themes-panel {
+  min-height: 0;
+}
+
+.admin-theme-dropdown[role='menu'] {
+  background-color: var(--admin-surface);
+  color: var(--admin-text);
+  border-color: var(--admin-line);
+}
+
+.admin-theme-dropdown [role='menuitem']:not([data-danger]) {
+  color: var(--admin-text);
+}
+
+.admin-theme-dropdown [role='menuitem']:not([data-danger]):is(:hover, :focus-visible) {
+  background-color: var(--admin-canvas);
+}
+
 .admin-record-scroll:focus-visible {
   outline: 2px solid var(--admin-gold);
   outline-offset: -2px;

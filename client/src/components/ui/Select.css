@@ -15,7 +15,7 @@
   font-size: .875rem;
   font-weight: 400;
   line-height: 1.4;
-  color-scheme: light;
+  color-scheme: var(--theme-scheme, light);
   cursor: pointer;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -27,7 +27,7 @@
   outline-offset: 2px;
 }
 .chunked-select:disabled { cursor: default; opacity: .6; }
-.chunked-select[aria-invalid='true'] { border-color: #a34f43; }
+.chunked-select[aria-invalid='true'] { border-color: var(--theme-danger, #a34f43); }
 
 @supports (appearance: base-select) and selector(::picker(select)) {
   .chunked-select,
@@ -53,7 +53,7 @@
     color: var(--select-text, #253a30);
     font-family: inherit;
     font-size: .875rem;
-    box-shadow: 0 8px 28px rgb(38 63 51 / 14%);
+    box-shadow: 0 8px 28px color-mix(in srgb, var(--theme-text, #253a30) 14%, transparent);
   }
 
   .chunked-select::picker-icon {

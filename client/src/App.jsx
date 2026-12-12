@@ -15,13 +15,15 @@ const ResendVerification = lazy(() => import('./pages/auth/ResendVerification'))
 const Plans = lazy(() => import('./pages/admin/Plans'))
 const Themes = lazy(() => import('./pages/admin/Themes'))
 const UserLayout = lazy(() => import('./layouts/user/UserLayout'))
+const Dashboard = lazy(() => import('./pages/user/Dashboard'))
 const Day = lazy(() => import('./pages/user/Day'))
 const OverdueTasks = lazy(() => import('./features/day/OverdueTasks'))
 const Settings = lazy(() => import('./pages/user/Settings'))
-const Goals = lazy(() => import('./features/goals/Goals'))
-const GoalsLayout = lazy(() => import('./features/goals/GoalsLayout'))
+const Goals = lazy(() => import('./pages/user/Goals'))
+const GoalsIndex = lazy(() => import('./pages/user/GoalsIndex'))
 const GoalHistory = lazy(() => import('./features/goals/GoalHistory'))
-const Habits = lazy(() => import('./features/habits/Habits'))
+const Habits = lazy(() => import('./pages/user/Habits'))
+const Reflections = lazy(() => import('./pages/user/Reflections'))
 export default function App() {
   const dispatch = useDispatch()
 
@@ -59,12 +61,14 @@ export default function App() {
       />
       <Route path="/resend-verification" element={<ResendVerification />} />
       <Route element={<UserLayout />}>
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/day" element={<Day />} />
         <Route path="/day/overdue" element={<OverdueTasks />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/habits" element={<Habits />} />
-        <Route path="/goals" element={<GoalsLayout />}>
-          <Route index element={<Goals />} />
+        <Route path="/reflections" element={<Reflections />} />
+        <Route path="/goals" element={<Goals />}>
+          <Route index element={<GoalsIndex />} />
           <Route path="completed" element={<GoalHistory key="completed" kind="completed" />} />
           <Route path="archived" element={<GoalHistory key="archived" kind="archived" />} />
         </Route>

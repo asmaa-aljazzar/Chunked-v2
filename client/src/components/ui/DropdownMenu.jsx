@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from './Icon'
 
-export default function DropdownMenu({ label, items, portal = false }) {
+export default function DropdownMenu({ label, items, portal = false, portalScope = 'user', trigger, triggerClassName, summary, quickActions, menuClassName = '' }) {
   const [open, setOpen] = useState(false)
   const menuId = useId()
   const containerRef = useRef(null)
@@ -16,6 +16,14 @@ export default function DropdownMenu({ label, items, portal = false }) {
       if (!portal || !menuRef.current || !triggerRef.current) return
       const menu = menuRef.current
       const anchor = triggerRef.current.getBoundingClientRect()
+      if (portalScope === 'admin') {
+        const adminRoot = triggerRef.current.closest('.chunked-admin')
+        if (adminRoot) {
+          const styles = window.getComputedStyle(adminRoot)
+          const properties = ['--admin-canvas', '--admin-surface', '--admin-text', '--admin-muted', '--admin-line', '--admin-gold']
+          properties.forEach((property) => menu.style.setProperty(property, styles.getPropertyValue(property)))
+        }
+      }
       menu.style.maxHeight = `${Math.max(0, window.innerHeight - 32)}px`
       menu.style.overflowY = 'auto'
       const bounds = menu.getBoundingClientRect()
@@ -54,7 +62,7 @@ export default function DropdownMenu({ label, items, portal = false }) {
       window.removeEventListener('resize', positionMenu)
       window.removeEventListener('scroll', dismissOnScroll, true)
     }
-  }, [open, portal])
+  }, [open, portal, portalScope])
 
   function navigateMenu(event) {
     const buttons = [...menuRef.current.querySelectorAll('[role="menuitem"]:not(:disabled)')]
@@ -70,18 +78,27 @@ export default function DropdownMenu({ label, items, portal = false }) {
     }
   }
 
-  const menu = open && <div ref={menuRef} id={menuId} role="menu" aria-label={label} onKeyDown={navigateMenu} className={`surface w-44 max-w-[calc(100dvw-2rem)] rounded-xl border border-soft p-1.5 shadow-lg ${portal ? 'fixed z-[120]' : 'absolute right-0 top-full z-30 mt-1'}`}>
+  const menu = open && <div ref={menuRef} id={menuId} role="menu" aria-label={label} onKeyDown={navigateMenu} className={`surface max-w-[calc(100dvw-2rem)] rounded-xl border border-soft shadow-lg ${portalScope === 'admin' ? 'admin-theme-dropdown' : ''} ${quickActions ? 'grid w-48 gap-1.5 p-2.5' : `p-1.5 ${menuClassName || 'w-44'}`} ${portal ? 'fixed z-[120]' : 'absolute right-0 top-full z-30 mt-1'}`}>
+    {summary && <div role="presentation" className="border-b border-soft px-1 pb-2">{summary}</div>}
+    {quickActions && <div role="group" aria-label="Quick settings" className="flex gap-2 border-b border-soft px-1 py-2">
+      {quickActions.map(({ id, label, icon, disabled, onSelect }) => <button key={id} type="button" role="menuitem"
+        aria-label={label} title={label} aria-disabled={disabled || undefined}
+        onClick={() => { if (!disabled) onSelect() }}
+        className="grid size-9 place-items-center rounded-lg border border-soft text-[var(--theme-text)] hover:bg-[var(--theme-tint)] aria-disabled:opacity-50">
+        <Icon name={icon} size={16} />
+      </button>)}
+    </div>}
     {items.map((item) => <button key={item.label} type="button" role="menuitem" disabled={item.disabled} onClick={() => {
       triggerRef.current?.focus({ preventScroll: true })
       setOpen(false)
       item.onSelect()
-    }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs disabled:opacity-50 ${item.danger ? 'text-[#a34f43] hover:bg-[#f6e9e4] focus:bg-[#f6e9e4]' : 'text-[#253a30] hover:bg-[#eeeee5] focus:bg-[#eeeee5]'}`}>
+    }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs disabled:opacity-50 ${item.danger ? 'text-[var(--theme-danger,#a34f43)] hover:bg-[var(--theme-danger-tint,#f6e9e4)] focus:bg-[var(--theme-danger-tint,#f6e9e4)]' : 'text-[var(--theme-text,#253a30)] hover:bg-[var(--theme-tint,#eeeee5)] focus:bg-[var(--theme-tint,#eeeee5)]'}`}>
       {item.icon && <Icon name={item.icon} size={13} />}{item.label}
     </button>)}
   </div>
 
   return (
-    <div ref={containerRef} className="relative shrink-0" onBlur={(event) => {
+    <div ref={containerRef} className={`relative ${triggerClassName ? 'inline-block align-middle' : trigger ? 'min-w-0' : 'shrink-0'}`} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget) && !menuRef.current?.contains(event.relatedTarget)) setOpen(false)
     }}>
       <button
@@ -99,11 +116,11 @@ export default function DropdownMenu({ label, items, portal = false }) {
             setOpen(true)
           }
         }}
-        className="rounded-lg p-1.5 text-muted opacity-60 hover:bg-[#e6e8de] hover:opacity-100"
+        className={triggerClassName ?? (trigger ? 'max-w-full rounded-lg p-1 hover:bg-[var(--theme-tint-strong)]' : 'rounded-lg p-1.5 text-muted opacity-60 hover:bg-[var(--theme-tint-strong,#e6e8de)] hover:opacity-100')}
       >
-        <Icon name="more" size={16} />
+        {trigger ?? <Icon name="more" size={16} />}
       </button>
-      {portal ? createPortal(<div className="chunked-user-shell contents">{menu}</div>, document.body) : menu}
+      {portal ? createPortal(<div className={portalScope === 'admin' ? 'contents' : 'chunked-user-shell contents'}>{menu}</div>, document.body) : menu}
     </div>
   )
 }
