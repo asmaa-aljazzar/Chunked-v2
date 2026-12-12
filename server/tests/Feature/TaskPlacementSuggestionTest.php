@@ -16,8 +16,8 @@ class TaskPlacementSuggestionTest extends TestCase
         config(['services.gemini.key' => 'test-key', 'services.gemini.model' => 'test-model', 'services.gemini.daily_limit' => 1]);
         Http::preventStrayRequests();
         $user = User::factory()->create(['role' => 'user']);
-        $rhythm = $user->day_structures()->create(['name' => 'School', 'type' => 'custom']);
-        $user->active_day_structure()->associate($rhythm)->save();
+        $rhythm = $user->dayStructures()->create(['name' => 'School', 'type' => 'custom']);
+        $user->activeDayStructure()->associate($rhythm)->save();
         $chunk = $rhythm->chunks()->create(['name' => 'After school', 'start_time' => '15:00', 'end_time' => '17:00']);
         $first = $user->tasks()->create(['title' => 'Study', 'planned_date' => '2026-12-09']);
         $second = $user->tasks()->create(['title' => 'Read', 'planned_date' => '2026-12-09']);

@@ -6,7 +6,7 @@ import { chunkTimeErrors } from '../chunkTimes'
 import { timeRange } from '../dayData'
 
 const normalize = (value) => value.trim().toLowerCase()
-const actionButton = 'min-h-9 rounded-lg border border-soft px-3 text-xs font-medium text-[#345a47] hover:bg-[#edf2e9] disabled:opacity-50'
+const actionButton = 'min-h-9 rounded-lg border border-soft px-3 text-xs font-medium text-[var(--theme-ink)] hover:bg-[var(--theme-tint)] disabled:opacity-50'
 
 export default function ChunkSuggestionDialog({ structureId, chunks, onApply, onClose }) {
   const newRhythm = structureId == null
@@ -75,13 +75,13 @@ export default function ChunkSuggestionDialog({ structureId, chunks, onApply, on
   }
   return <Modal title={newRhythm ? 'Suggest rhythm' : 'Suggest chunks'} titleClassName="m-0 text-xl font-semibold" onClose={onClose} className="max-w-lg">
     <form onSubmit={suggest} className="mt-4">
-      <label className="block text-xs font-semibold">Describe your day<textarea value={paragraph} onChange={changeParagraph} minLength={10} maxLength={4000} required rows={5} placeholder="I have classes from 8 am to 2 pm, study afterward, and prefer exercising in the evening." className="mt-2 w-full resize-y rounded-xl border border-soft bg-white px-3 py-3 text-sm font-normal" /></label>
+      <label className="block text-xs font-semibold">Describe your day<textarea value={paragraph} onChange={changeParagraph} minLength={10} maxLength={4000} required rows={5} placeholder="I have classes from 8 am to 2 pm, study afterward, and prefer exercising in the evening." className="mt-2 w-full resize-y rounded-xl border border-soft bg-[var(--theme-surface)] px-3 py-3 text-sm font-normal" /></label>
       <div className="mt-2 flex flex-wrap justify-between gap-2 text-[10px] text-muted"><span>{paragraph.length}/4000</span>{usage && <span>{usage.remaining}/{usage.limit} AI requests left today</span>}</div>
-      <button type="submit" disabled={loading || paragraph.trim().length < 10 || usage?.remaining === 0} className="mt-3 min-h-10 rounded-lg bg-[#3f6e5d] px-4 text-xs font-semibold text-white disabled:opacity-50">{loading ? 'Generating…' : newRhythm ? 'Suggest rhythm' : 'Suggest chunks'}</button>
+      <button type="submit" disabled={loading || paragraph.trim().length < 10 || usage?.remaining === 0} className="mt-3 min-h-10 rounded-lg bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--theme-on-primary)] disabled:opacity-50">{loading ? 'Generating…' : newRhythm ? 'Suggest rhythm' : 'Suggest chunks'}</button>
     </form>
     {loading && <p role="status" className="mt-3 text-xs text-muted">Generating chunk suggestions…</p>}
     {usage?.remaining === 0 && <p className="mt-3 text-xs text-muted">Daily AI limit reached. You can still add generated chunks.</p>}
-    {error && <p role="alert" className="mt-3 text-xs text-[#a34f43]">{error}</p>}
+    {error && <p role="alert" className="mt-3 text-xs text-[var(--theme-danger)]">{error}</p>}
     {suggestions && <section className="mt-5 space-y-3" aria-label="Suggested chunks">
       {suggestions.length === 0 && <p role="status" className="text-xs text-muted">No chunks suggested.</p>}
       {suggestions.map((idea, index) => {
@@ -89,7 +89,7 @@ export default function ChunkSuggestionDialog({ structureId, chunks, onApply, on
         const conflict = existingNames.has(normalize(candidate.name)) ? 'Name already in use.' : conflicts[chunks.length + index]
         return <article key={idea.name} className="rounded-xl border border-soft p-3">
           <label className="flex items-start gap-2 text-sm font-semibold">
-            <input type="checkbox" className="mt-1 shrink-0 accent-[#3f6e5d]" checked={selected.includes(idea.name)} disabled={Boolean(conflict) || chunks.length >= 30}
+            <input type="checkbox" className="mt-1 shrink-0 accent-[var(--primary)]" checked={selected.includes(idea.name)} disabled={Boolean(conflict) || chunks.length >= 30}
               onChange={(event) => {
                 const checked = event.target.checked
                 setSelected((names) => checked ? [...names, idea.name] : names.filter((name) => name !== idea.name))
@@ -111,6 +111,6 @@ export default function ChunkSuggestionDialog({ structureId, chunks, onApply, on
         <p className="text-xs text-muted">{newRhythm ? 'Review and name your rhythm before saving.' : 'Review your draft before saving. Tasks in removed chunks will become unassigned.'}</p>
       </>}
     </section>}
-    <button type="button" onClick={onClose} className="mt-5 min-h-10 rounded-lg px-3 text-xs text-[#3f6e5d] hover:bg-[#edf2e9]">{newRhythm ? 'Back to rhythms' : 'Back to chunks'}</button>
+    <button type="button" onClick={onClose} className="mt-5 min-h-10 rounded-lg px-3 text-xs text-[var(--primary)] hover:bg-[var(--theme-tint)]">{newRhythm ? 'Back to rhythms' : 'Back to chunks'}</button>
   </Modal>
 }
