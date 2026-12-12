@@ -3,9 +3,79 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\Theme;
 use Illuminate\Http\Request;
 
 class UserSettingController extends Controller
 {
-    //
+    public function themes(Request $request)
+    {
+        $user = $request->user();
+        $settings = $user->settings()->firstOrCreate([]);
+        $themes = Theme::query()->selectable($user)
+            ->orderBy('name')
+            ->get(['id', 'name', 'light_colors', 'dark_colors', 'is_premium', 'access_tier', 'plan_id']);
+
+        $selectedThemeId = $themes->contains('id', $settings->theme_id)
+            ? $settings->theme_id
+            : null;
+
+        return response()->json([
+            'themes' => $themes,
+            'theme_id' => $selectedThemeId,
+            'theme_mode' => $settings->theme_mode ?? 'light',
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function updateTheme(Request $request)
+    {
+        $data = $request->validate([
+            'theme_id' => ['sometimes', 'nullable', 'integer', 'exists:themes,id'],
+            'theme_mode' => ['sometimes', 'required', 'in:light,dark'],
+        ]);
+
+        $user = $request->user();
+        $settings = $user->settings()->firstOrCreate([]);
+
+        if (array_key_exists('theme_id', $data) && $data['theme_id'] !== null) {
+            $theme = Theme::query()
+                ->whereKey($data['theme_id'])
+                ->whereNull('user_id')
+                ->where('is_active', true)
+                ->first();
+
+            abort_unless($theme, 422, 'This theme is not available.');
+            abort_unless(
+                Theme::query()->selectable($user)->whereKey($theme->id)->exists(),
+                403,
+                'An active subscription for this theme’s plan is required.'
+            );
+
+            $settings->theme_id = $theme->id;
+        } elseif (array_key_exists('theme_id', $data)) {
+            $settings->theme_id = null;
+        }
+
+        if (array_key_exists('theme_mode', $data)) {
+            $settings->theme_mode = $data['theme_mode'];
+        }
+
+        $settings->save();
+
+        return $this->themes($request);
+    }
+
+    public function updateNavigation(Request $request)
+    {
+        $data = $request->validate([
+            'navigation_position' => ['required', 'in:sidebar,top,right,bottom'],
+        ]);
+
+        $settings = $request->user()->settings()->firstOrCreate([]);
+        $settings->navigation_position = $data['navigation_position'];
+        $settings->save();
+
+        return response()->json(['navigation_position' => $settings->navigation_position])
+            ->header('Cache-Control', 'private, no-store');
+    }
 }

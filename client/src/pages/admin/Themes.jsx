@@ -7,12 +7,19 @@ import ThemeCard from '../../components/admin/themes/ThemeCard'
 import ThemeEditorDialog from '../../components/admin/themes/ThemeEditorDialog'
 import ThemePreviewDialog from '../../components/admin/themes/ThemePreviewDialog'
 
-const defaultColors = {
+const defaultLightColors = {
   primary: '#294638',
   background: '#F6F2E9',
   surface: '#FFFDF8',
   text: '#243B30',
   accent: '#C5AB73',
+}
+const defaultDarkColors = {
+  primary: '#C5AB73',
+  background: '#17241E',
+  surface: '#22332A',
+  text: '#F3F0E7',
+  accent: '#D7BD85',
 }
 
 const fieldClass =
@@ -29,8 +36,11 @@ export default function Themes() {
   const previewRef = useRef(null)
 
   const [themesPage, setThemesPage] = useState(null)
+  const [plans, setPlans] = useState([])
+  const [plansLoading, setPlansLoading] = useState(true)
+  const [plansError, setPlansError] = useState('')
   const [page, setPage] = useState(1)
-  const [filters, setFilters] = useState({ search: '', mode: '', status: ''})
+  const [filters, setFilters] = useState({ search: '', tier: '', status: '' })
   const [galleryVersion, setGalleryVersion] = useState(0)
   const [isLoadingThemes, setIsLoadingThemes] = useState(true)
   const [galleryError, setGalleryError] = useState('')
@@ -38,17 +48,40 @@ export default function Themes() {
   const [editingTheme, setEditingTheme] = useState(null)
   const [themeName, setThemeName] = useState('')
   const [mode, setMode] = useState('light')
+  const [previewMode, setPreviewMode] = useState('light')
   const [description, setDescription] = useState('')
-  const [colors, setColors] = useState(defaultColors)
+  const [palettes, setPalettes] = useState({ light: defaultLightColors, dark: defaultDarkColors })
+  const [accessScope, setAccessScope] = useState('all')
   const [isSuggesting, setIsSuggesting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const [paletteError, setPaletteError] = useState('')
   const [createError, setCreateError] = useState('')
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false)
   const [availabilityError, setAvailabilityError] = useState('')
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedThemeIds, setSelectedThemeIds] = useState([])
+  const [bulkError, setBulkError] = useState('')
+  const [isBulkBusy, setIsBulkBusy] = useState(false)
 
   const themes = themesPage?.data ?? []
   const isEditorBusy = isSuggesting || isCreating
+  const pageThemeIds = themes.map((theme) => theme.id)
+  const allPageSelected = pageThemeIds.length > 0 && pageThemeIds.every((id) => selectedThemeIds.includes(id))
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    api.get('/api/admin/plans/options', { signal: controller.signal })
+      .then(({ data }) => setPlans(data))
+      .catch(() => {
+        if (!controller.signal.aborted) setPlansError('Could not load subscription plans.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPlansLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -61,7 +94,7 @@ export default function Themes() {
         page,
         search: filters.search || undefined,
         status: filters.status || undefined,
-        mode: filters.mode || undefined,
+        tier: filters.tier || undefined,
       },
       signal: controller.signal,
     })
@@ -83,15 +116,16 @@ export default function Themes() {
     setPage(1)
     setFilters({
       search: String(form.get('search') ?? '').trim(),
-      mode: String(form.get('mode') ?? ''),
+      tier: String(form.get('tier') ?? ''),
       status: String(form.get('status') ?? ''),
     })
   }
 
   async function handleSuggestPalette() {
     const prompt = description.trim()
+    const name = themeName.trim()
 
-    if (!prompt || isEditorBusy) return
+    if ((!prompt && !name) || isEditorBusy) return
 
     setPaletteError('')
     setIsSuggesting(true)
@@ -100,11 +134,12 @@ export default function Themes() {
       await api.get('/sanctum/csrf-cookie')
 
       const { data } = await api.post('/api/admin/themes/suggest-palette', {
+        name,
         description: prompt,
-        mode,
+        mode: 'both',
       })
 
-      setColors(data.colors)
+      setPalettes((current) => ({ ...current, ...data.colors }))
     } catch (error) {
       setPaletteError(error.response?.data?.message ?? 'Could not suggest a palette.')
     } finally {
@@ -129,7 +164,16 @@ export default function Themes() {
 
     try {
       await api.get('/sanctum/csrf-cookie')
-      const payload = { name, mode, colors }
+      const payload = {
+        name,
+        mode: palettes[mode] ? mode : palettes.light ? 'light' : 'dark',
+        colors: palettes[mode] ?? palettes.light ?? palettes.dark,
+        light_colors: palettes.light,
+        dark_colors: palettes.dark,
+        access_tier: accessScope.startsWith('plan:') ? 'plan' : accessScope,
+        plan_id: accessScope.startsWith('plan:') ? Number(accessScope.slice(5)) : null,
+        is_premium: accessScope !== 'all',
+      }
 
       if (editingTheme) {
         await api.patch(`/api/admin/themes/${editingTheme.id}`, payload)
@@ -142,14 +186,15 @@ export default function Themes() {
       setThemeName('')
       setDescription('')
       setMode('light')
-      setColors(defaultColors)
+      setPalettes({ light: defaultLightColors, dark: defaultDarkColors })
+      setAccessScope('all')
       setPaletteError('')
       setGalleryVersion((version) => version + 1)
       if (!editingTheme) setPage(1)
       toast.success(`“${name}” was ${editingTheme ? 'updated' : 'created'}.`)
       setEditingTheme(null)
     } catch (error) {
-      setCreateError(error.response?.data?.message ?? 'Could not create the theme.')
+      setCreateError(error.response?.data?.message ?? 'Could not save the theme.')
     } finally {
       setIsCreating(false)
     }
@@ -157,12 +202,14 @@ export default function Themes() {
 
   function handleShowPreview() {
     setSavedPreview(null)
+    setPreviewMode(palettes[mode] ? mode : palettes.light ? 'light' : 'dark')
     setCreateError('')
     editorRef.current.close()
     previewRef.current.showModal()
   }
 
   function handleEditPalette() {
+    setMode(previewMode)
     previewRef.current.close()
     editorRef.current.showModal()
   }
@@ -170,8 +217,14 @@ export default function Themes() {
   function handleEditSavedTheme() {
     setEditingTheme(savedPreview)
     setThemeName(savedPreview.name)
-    setMode(savedPreview.mode)
-    setColors({ ...defaultColors, ...savedPreview.colors })
+    setMode(previewMode)
+    setPalettes({
+      light: savedPreview.light_colors ?? defaultLightColors,
+      dark: savedPreview.dark_colors ?? defaultDarkColors,
+    })
+    setAccessScope(savedPreview.plan_id
+      ? `plan:${savedPreview.plan_id}`
+      : savedPreview.access_tier === 'premium' ? 'premium' : 'all')
     setDescription('')
     setPaletteError('')
     setCreateError('')
@@ -216,9 +269,48 @@ export default function Themes() {
     }
   }
 
+  function requestThemeAction(action, targets) {
+    const ids = targets.map((target) => typeof target === 'number' ? target : target.id)
+    applyThemeAction(action, ids)
+  }
+
+  async function applyThemeAction(action, ids) {
+    if (!ids.length || isBulkBusy) return
+    setBulkError('')
+    setIsBulkBusy(true)
+    try {
+      await api.get('/sanctum/csrf-cookie')
+      await api.patch('/api/admin/themes/bulk', { ids, action })
+      setSelectedThemeIds((current) => current.filter((id) => !ids.includes(id)))
+      setGalleryVersion((version) => version + 1)
+      toast.success(`${ids.length} theme${ids.length === 1 ? '' : 's'} ${action === 'enable' ? 'enabled' : 'disabled'}.`)
+    } catch (error) {
+      setBulkError(error.response?.data?.message ?? 'Could not update the selected themes.')
+    } finally {
+      setIsBulkBusy(false)
+    }
+  }
+
+  function toggleSelection(id, checked) {
+    setSelectedThemeIds((current) => checked
+      ? current.includes(id) ? current : [...current, id]
+      : current.filter((item) => item !== id))
+  }
+
   return (
     <>
       <AdminPageHeader title="Themes">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectionMode((current) => !current)
+            setSelectedThemeIds([])
+            setBulkError('')
+          }}
+          className={secondaryButtonClass}
+        >
+          {selectionMode ? 'Done editing' : 'Edit themes'}
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -227,7 +319,8 @@ export default function Themes() {
               setThemeName('')
               setMode('light')
               setDescription('')
-              setColors(defaultColors)
+              setPalettes({ light: defaultLightColors, dark: defaultDarkColors })
+              setAccessScope('all')
               setPaletteError('')
               setCreateError('')
             }
@@ -242,7 +335,7 @@ export default function Themes() {
 
       <section
         aria-labelledby="saved-themes-heading"
-        className="admin-fill-panel rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-surface)] p-4 sm:p-5"
+        className="admin-fill-panel admin-themes-panel rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-surface)] p-4 sm:p-5"
       >
         <h2 id="saved-themes-heading" className="m-0! mb-4! text-xl! text-inherit!">
           Saved themes
@@ -250,7 +343,7 @@ export default function Themes() {
 
         <form
           onSubmit={handleFilterThemes}
-          className="mb-5 grid max-w-3xl items-end gap-3 text-sm sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]"
+          className="mb-5 grid max-w-3xl items-end gap-3 text-sm sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_9rem_9rem_auto]"
         >
           <label>
             Search by name
@@ -263,11 +356,16 @@ export default function Themes() {
           </label>
 
           <label>
-            Filter by mode
-            <select name="mode" className={fieldClass}>
-              <option value="">All</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
+            Theme access
+            <select name="tier" className={fieldClass}>
+              <option value="">All themes</option>
+              <option value="all">All users</option>
+              <option value="premium">Any paid plan (legacy)</option>
+              {plans.map((plan) => (
+                <option key={plan.id} value={`plan:${plan.id}`}>
+                  {plan.name}{plan.is_active ? '' : ' (inactive)'}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -285,42 +383,58 @@ export default function Themes() {
           </button>
         </form>
 
+        {plansError && <p role="alert" className="mb-3 text-sm text-[var(--admin-danger,#a34f43)]">{plansError}</p>}
         {galleryError && <p role="alert">{galleryError}</p>}
+        {bulkError && <p role="alert" className="mb-3 text-sm text-[var(--admin-danger,#a34f43)]">{bulkError}</p>}
         {!isLoadingThemes && !galleryError && themes.length === 0 && (
-          <p>{filters.search || filters.mode || filters.status ? 'No matching themes.' : 'No themes yet.'}</p>
+          <p>{filters.search || filters.tier || filters.status ? 'No matching themes.' : 'No themes yet.'}</p>
         )}
 
-        <div className="admin-record-scroll" role="region" aria-labelledby="saved-themes-heading" tabIndex={0}>
+        {selectionMode && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--admin-line)] p-3">
+          <label className="mr-auto inline-flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={allPageSelected} onChange={(event) => {
+              setSelectedThemeIds((current) => event.target.checked
+                ? [...new Set([...current, ...pageThemeIds])]
+                : current.filter((id) => !pageThemeIds.includes(id)))
+            }} aria-label="Select all themes on this page" />
+            Select page
+          </label>
+          <span className="text-xs text-[var(--admin-muted)]">{selectedThemeIds.length} selected</span>
+          <button type="button" disabled={!selectedThemeIds.length || isBulkBusy} onClick={() => requestThemeAction('enable', selectedThemeIds)}
+            className={secondaryButtonClass}>Enable selected</button>
+          <button type="button" disabled={!selectedThemeIds.length || isBulkBusy} onClick={() => requestThemeAction('disable', selectedThemeIds)}
+            className={secondaryButtonClass}>Disable selected</button>
+        </div>}
+
+        <div className="admin-record-scroll admin-theme-gallery" role="region" aria-labelledby="saved-themes-heading" tabIndex={0}>
           <ul
             aria-busy={isLoadingThemes}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            className="mt-3 grid grid-cols-1 gap-3 ps-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           >
             {isLoadingThemes && !themesPage
               ? [1, 2, 3, 4].map((slot) => (
                 <li
                   key={`placeholder-${slot}`}
                   aria-hidden="true"
-                  className="flex min-h-[4.5rem] items-center gap-3 rounded-xl border border-[var(--admin-line)] bg-[var(--admin-canvas)] px-4 py-3"
+                  className="flex h-32 min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--admin-line)] bg-[var(--admin-canvas)] px-4 py-3"
                 >
-                  <div className="flex shrink-0 gap-1">
-                    {[1, 2, 3, 4, 5].map((dot) => (
-                      <span key={dot} className="size-3.5 rounded-full bg-current/10" />
-                    ))}
-                  </div>
-
-                  <div className="grid gap-2">
-                    <span className="h-3 w-24 rounded-full bg-current/10" />
-                    <span className="h-2 w-14 rounded-full bg-current/5" />
-                  </div>
+                  <span className="block h-4 max-w-full rounded-full bg-current/10" style={{ width: '6rem' }} />
+                  <span className="size-7 shrink-0 rounded-lg bg-current/10" />
                 </li>
               ))
               : themes.map((theme) => (
                 <ThemeCard
                   key={theme.id}
                   theme={theme}
-                  onPreview={() => {
+                  selectionMode={selectionMode}
+                  selected={selectedThemeIds.includes(theme.id)}
+                  onSelect={toggleSelection}
+                  busy={isBulkBusy}
+                  onEnable={(item) => requestThemeAction(item.is_active ? 'disable' : 'enable', [item])}
+                  onPreview={(mode) => {
                     if (isEditorBusy) return
                     setAvailabilityError('')
+                    setPreviewMode(mode)
                     setSavedPreview(theme)
                     previewRef.current.showModal()
                   }}
@@ -346,10 +460,15 @@ export default function Themes() {
         setThemeName={setThemeName}
         mode={mode}
         setMode={setMode}
+        palettes={palettes}
+        setPalettes={setPalettes}
+        accessScope={accessScope}
+        setAccessScope={setAccessScope}
+        plans={plans}
+        plansLoading={plansLoading}
+        plansError={plansError}
         description={description}
         setDescription={setDescription}
-        colors={colors}
-        setColors={setColors}
         isCreating={isCreating}
         isSuggesting={isSuggesting}
         paletteError={paletteError}
@@ -363,7 +482,9 @@ export default function Themes() {
 
       <ThemePreviewDialog
         dialogRef={previewRef}
-        colors={savedPreview ? { ...defaultColors, ...savedPreview.colors } : colors}
+        palettes={palettes}
+        mode={previewMode}
+        setMode={setPreviewMode}
         savedTheme={savedPreview}
         onEditTheme={handleEditSavedTheme}
         isEditing={Boolean(editingTheme)} themeName={themeName}

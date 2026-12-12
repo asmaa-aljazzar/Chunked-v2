@@ -12,11 +12,12 @@ const secondaryButtonClass =
   'rounded-lg border border-[var(--admin-line)] px-4 py-2 text-sm disabled:opacity-50'
 
 export default function ThemeEditorDialog({
-  dialogRef, themeName, setThemeName, mode, setMode, description, setDescription, colors, setColors,
-  isCreating, isSuggesting, paletteError, createError, handleSuggestPalette, handleCreateTheme,
+  dialogRef, themeName, setThemeName, mode, setMode, palettes, setPalettes, accessScope, setAccessScope, plans, plansLoading, plansError,
+  description, setDescription, isCreating, isSuggesting, paletteError, createError, handleSuggestPalette, handleCreateTheme,
   handleShowPreview, fieldClass, isEditing
 }) {
   const isEditorBusy = isSuggesting || isCreating
+  const colors = palettes[mode]
 
   return (
     <AdminDialog
@@ -32,7 +33,7 @@ export default function ThemeEditorDialog({
 
         <button
           type="button"
-          disabled={isCreating}
+          disabled={isCreating || plansLoading || Boolean(plansError)}
           onClick={() => dialogRef.current.close()}
           className={secondaryButtonClass}
         >
@@ -53,35 +54,40 @@ export default function ThemeEditorDialog({
           />
         </label>
 
-        <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <fieldset disabled={isEditorBusy}>
-            <legend className="mb-2 font-medium">Mode</legend>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-              {['light', 'dark'].map((option) => (
-                <label key={option} className="cursor-pointer">
-                  <input
-                    type="radio"
-                    name="theme-mode"
-                    value={option}
-                    checked={mode === option}
-                    onChange={() => setMode(option)}
-                    className="peer sr-only"
-                  />
-                  <span className="flex items-center gap-2 rounded-xl border border-[var(--admin-line)] bg-[var(--admin-canvas)] px-3 py-3 capitalize peer-checked:border-[var(--admin-gold)] peer-checked:font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--admin-gold)]">
-                    <span
-                      aria-hidden="true"
-                      className={`size-4 rounded-full border border-[var(--admin-line)] ${
-                        option === 'light' ? 'bg-[#fffdf8]' : 'bg-[#243b30]'
-                      }`}
-                    />
-                    {option}
-                  </span>
-                </label>
-              ))}
+        <div className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="m-0 font-medium">Palettes</p>
+              <p className="m-0 mt-1 text-xs text-[var(--admin-muted)]">Each theme includes both light and dark palettes.</p>
             </div>
-          </fieldset>
-
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex gap-1 rounded-lg border border-[var(--admin-line)] p-1" role="group" aria-label="Palette to edit">
+                {['light', 'dark'].map((option) => <button key={option} type="button" aria-pressed={mode === option}
+                  onClick={() => setMode(option)} disabled={isEditorBusy}
+                  className="rounded-md px-3 py-1.5 text-xs capitalize aria-pressed:bg-[var(--admin-gold)] aria-pressed:font-semibold">
+                  {option}
+                </button>)}
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                Who can use it?
+                <select
+                  value={accessScope}
+                  onChange={(event) => setAccessScope(event.target.value)}
+                  disabled={isCreating}
+                  className="rounded-lg border border-[var(--admin-line)] bg-[var(--admin-canvas)] px-2 py-1.5 text-[var(--admin-text)]"
+                >
+                  <option value="all">All users</option>
+                  {accessScope === 'premium' && <option value="premium">Any paid plan (legacy)</option>}
+                  {plans.map((plan) => (
+                    <option key={plan.id} value={`plan:${plan.id}`} disabled={!plan.is_active}>
+                      {plan.name}{plan.is_active ? '' : ' (inactive)'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+          {plansError && <p role="alert" className="m-0 text-xs text-[var(--admin-danger,#a34f43)]">{plansError}</p>}
           <div className="grid min-w-0 gap-3">
             <label>
               Describe your palette
@@ -96,14 +102,15 @@ export default function ThemeEditorDialog({
               />
             </label>
 
+            <p className="m-0 text-xs text-[var(--admin-muted)]">Suggest both light and dark palettes using the theme name, description, or both.</p>
             <button
               type="button"
               onClick={handleSuggestPalette}
-              disabled={isEditorBusy || !description.trim()}
+              disabled={isEditorBusy || (!themeName.trim() && !description.trim())}
               aria-busy={isSuggesting}
               className={`w-fit ${secondaryButtonClass}`}
             >
-              {isSuggesting ? 'Suggesting…' : 'Suggest palette'}
+              {isSuggesting ? 'Suggesting both palettes…' : 'Suggest both palettes'}
             </button>
 
             {paletteError && <p role="alert">{paletteError}</p>}
@@ -111,7 +118,7 @@ export default function ThemeEditorDialog({
         </div>
 
         <div className="flex flex-wrap gap-4 border-t border-[var(--admin-line)] pt-4">
-          {colorKeys.map((key) => (
+          {(colors ? colorKeys : []).map((key) => (
             <label key={key} className="grid justify-items-center gap-1 text-xs capitalize">
               {key}
               <input
@@ -120,7 +127,10 @@ export default function ThemeEditorDialog({
                 disabled={isEditorBusy}
                 onChange={(event) => {
                   const color = event.target.value
-                  setColors((current) => ({ ...current, [key]: color }))
+                  setPalettes((current) => ({
+                    ...current,
+                    [mode]: { ...current[mode], [key]: color },
+                  }))
                 }}
                 className={colorPickerClass}
               />

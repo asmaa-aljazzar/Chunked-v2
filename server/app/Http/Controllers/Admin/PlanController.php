@@ -15,6 +15,14 @@ class PlanController extends Controller
             ->paginate(10);
     }
 
+    public function options()
+    {
+        return Plan::query()
+            ->where('price', '>', 0)
+            ->orderBy('name')
+            ->get(['id', 'name', 'is_active']);
+    }
+
     public function store(Request $request)
     {
         $plan = Plan::create($request->validate($this->rules()));

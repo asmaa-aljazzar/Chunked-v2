@@ -9,8 +9,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/overview', [OverviewController::class, 'index']);
 Route::get('/users', [UserController::class, 'index']);
+Route::get('plans/options', [PlanController::class, 'options']);
 Route::apiResource('plans', PlanController::class)
     ->only(['index', 'store', 'show', 'update']);
+Route::patch('themes/bulk', [ThemeController::class, 'bulk']);
 Route::apiResource('themes', ThemeController::class)
     ->only(['index', 'store', 'show', 'update']);
 Route::post('themes/suggest-palette', ThemePaletteController::class);

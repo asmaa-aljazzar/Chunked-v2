@@ -19,8 +19,9 @@ class ThemePaletteController extends Controller
     public function __invoke(Request $request)
     {
         $data = $request->validate([
-            'description' => ['required', 'string', 'max:500'],
-            'mode' => ['required', 'in:light,dark'],
+            'name' => ['nullable', 'string', 'max:255', 'required_without:description'],
+            'description' => ['nullable', 'string', 'max:500', 'required_without:name'],
+            'mode' => ['required', 'in:light,dark,both'],
         ]);
 
         $key = config('services.gemini.key');
@@ -30,9 +31,15 @@ class ThemePaletteController extends Controller
             return response()->json(['message' => 'Gemini is not configured.'], 503);
         }
 
-        $prompt = "Suggest a {$data['mode']} color palette for the Chunked app.\n"
-            . "Theme description: {$data['description']}\n"
-            . 'Return a JSON object with exactly these keys: primary, background, surface, text, accent. '
+        $modePrompt = $data['mode'] === 'both'
+            ? 'Suggest complementary light and dark color palettes for the Chunked app.'
+            : "Suggest a {$data['mode']} color palette for the Chunked app.";
+        $prompt = $modePrompt."\n"
+            . (filled($data['name'] ?? null) ? "Theme name: {$data['name']}\n" : '')
+            . (filled($data['description'] ?? null) ? "Theme description: {$data['description']}\n" : '')
+            . ($data['mode'] === 'both'
+                ? 'Return a JSON object with exactly these keys: light and dark. Each value must be an object with exactly these keys: primary, background, surface, text, accent. '
+                : 'Return a JSON object with exactly these keys: primary, background, surface, text, accent. ')
             . 'Use six-digit hex colors like #245747. Make text easy to read on both background and surface.';
 
         $usage = app(AiUsageService::class)->consume($request->user());
@@ -61,15 +68,22 @@ class ThemePaletteController extends Controller
             ], 502);
         }
         $colors = json_decode((string) $response->json('candidates.0.content.parts.0.text'), true);
-
-        $validator = Validator::make(['colors' => $colors], [
-            'colors' => [
-                'required',
-                'array:primary,background,surface,text,accent',
-                'required_array_keys:primary,background,surface,text,accent',
-            ],
-            'colors.*' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/D'],
-        ]);
+        $inputKey = $data['mode'] === 'both' ? 'palettes' : 'colors';
+        $validator = Validator::make([$inputKey => $colors], $data['mode'] === 'both'
+            ? [
+                'palettes' => ['required', 'array:light,dark', 'required_array_keys:light,dark'],
+                'palettes.light' => ['required', 'array:primary,background,surface,text,accent', 'required_array_keys:primary,background,surface,text,accent'],
+                'palettes.dark' => ['required', 'array:primary,background,surface,text,accent', 'required_array_keys:primary,background,surface,text,accent'],
+                'palettes.*.*' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/D'],
+            ]
+            : [
+                'colors' => [
+                    'required',
+                    'array:primary,background,surface,text,accent',
+                    'required_array_keys:primary,background,surface,text,accent',
+                ],
+                'colors.*' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/D'],
+            ]);
 
         if ($validator->fails()) {
             return response()->json(['message' => 'Gemini returned an invalid palette. Try again.'], 502);
