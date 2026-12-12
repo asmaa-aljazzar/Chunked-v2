@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Habit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,7 +15,7 @@ class ChunkTimeValidationTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'user']);
         $this->actingAs($user);
-        $rhythm = $user->day_structures()->create(['name' => 'Weekday', 'type' => 'custom']);
+        $rhythm = $user->dayStructures()->create(['name' => 'Weekday', 'type' => 'custom']);
         $chunk = $rhythm->chunks()->create(['name' => 'Morning', 'start_time' => '08:00', 'end_time' => '10:00']);
         return [$rhythm, $chunk];
     }
@@ -80,6 +81,114 @@ class ChunkTimeValidationTest extends TestCase
             ['name' => 'A', 'start_time' => '08:00', 'end_time' => '10:00'],
             ['name' => 'B', 'start_time' => '09:00', 'end_time' => '11:00'],
         ]])->assertUnprocessable();
-        $this->assertSame(1, $rhythm->user->day_structures()->count());
+        $this->assertSame(1, $rhythm->user->dayStructures()->count());
+    }
+
+    public function test_rhythm_creation_is_limited_to_thirty_chunks(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'user']));
+        $chunks = array_map(fn ($index) => ['name' => "Chunk $index"], range(1, 30));
+
+        $this->postJson('/api/day-structures', ['name' => 'Thirty chunks', 'chunks' => $chunks])
+            ->assertCreated()
+            ->assertJsonCount(30, 'chunks');
+        $this->postJson('/api/day-structures', [
+            'name' => 'Too many chunks',
+            'chunks' => [...$chunks, ['name' => 'Chunk 31']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('chunks');
+    }
+
+    public function test_single_chunk_creation_cannot_exceed_thirty_chunks(): void
+    {
+        [$rhythm] = $this->setupRhythm();
+        foreach (range(2, 30) as $index) {
+            $rhythm->chunks()->create(['name' => "Chunk $index"]);
+        }
+
+        $this->postJson("/api/day-structures/$rhythm->id/chunks", ['name' => 'Chunk 31'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('chunks');
+        $this->assertSame(30, $rhythm->chunks()->count());
+    }
+
+    public function test_reorder_requires_every_owned_chunk_and_persists_the_order(): void
+    {
+        [$rhythm, $first] = $this->setupRhythm();
+        $second = $rhythm->chunks()->create(['name' => 'Evening']);
+        $otherUser = User::factory()->create(['role' => 'user']);
+        $foreignChunk = $otherUser->dayStructures()->create([
+            'name' => 'Other rhythm',
+            'type' => 'custom',
+        ])->chunks()->create(['name' => 'Private']);
+
+        $this->patchJson("/api/day-structures/$rhythm->id/chunks/reorder", [
+            'chunk_ids' => [$first->id],
+        ])->assertUnprocessable()->assertJsonValidationErrors('chunk_ids');
+        $this->patchJson("/api/day-structures/$rhythm->id/chunks/reorder", [
+            'chunk_ids' => [$first->id, $foreignChunk->id],
+        ])->assertUnprocessable()->assertJsonValidationErrors('chunk_ids');
+
+        $this->patchJson("/api/day-structures/$rhythm->id/chunks/reorder", [
+            'chunk_ids' => [$second->id, $first->id],
+        ])->assertOk()->assertJsonPath('chunks.0.id', $second->id)
+            ->assertJsonPath('chunks.1.id', $first->id);
+
+        $this->assertSame(1, $second->fresh()->sort_order);
+        $this->assertSame(2, $first->fresh()->sort_order);
+    }
+
+    public function test_single_chunk_deletion_unassigns_habits_and_tasks(): void
+    {
+        [$rhythm, $chunk] = $this->setupRhythm();
+        $user = $rhythm->user;
+        $habit = new Habit;
+        $habit->forceFill([
+            'title' => 'Read',
+            'weekdays' => [1, 2, 3, 4, 5],
+            'chunk_id' => $chunk->id,
+        ]);
+        $user->habits()->save($habit);
+        $task = $user->tasks()->create([
+            'title' => 'Read notes',
+            'planned_date' => '2026-12-11',
+            'chunk_id' => $chunk->id,
+            'chunk_name_snapshot' => $chunk->name,
+        ]);
+
+        $this->deleteJson("/api/day-structures/$rhythm->id/chunks/$chunk->id")->assertNoContent();
+
+        $this->assertNull($habit->fresh()->chunk_id);
+        $this->assertNull($task->fresh()->chunk_id);
+        $this->assertSame('Morning', $task->fresh()->chunk_name_snapshot);
+        $this->assertSoftDeleted('chunks', ['id' => $chunk->id]);
+    }
+
+    public function test_removing_a_chunk_unassigns_habits_and_tasks_without_deleting_them(): void
+    {
+        [$rhythm, $chunk] = $this->setupRhythm();
+        $user = $rhythm->user;
+        $habit = new Habit;
+        $habit->forceFill([
+            'title' => 'Read',
+            'weekdays' => [1, 2, 3, 4, 5],
+            'chunk_id' => $chunk->id,
+        ]);
+        $user->habits()->save($habit);
+        $task = $user->tasks()->create([
+            'title' => 'Read notes',
+            'planned_date' => '2026-12-11',
+            'chunk_id' => $chunk->id,
+            'chunk_name_snapshot' => $chunk->name,
+        ]);
+
+        $this->patchJson("/api/day-structures/$rhythm->id/chunks", ['chunks' => [
+            ['id' => null, 'name' => 'Evening'],
+        ]])->assertOk();
+
+        $this->assertNull($habit->fresh()->chunk_id);
+        $this->assertNull($task->fresh()->chunk_id);
+        $this->assertSame('Read notes', $task->fresh()->title);
+        $this->assertSame('Morning', $task->fresh()->chunk_name_snapshot);
+        $this->assertSoftDeleted('chunks', ['id' => $chunk->id]);
     }
 }

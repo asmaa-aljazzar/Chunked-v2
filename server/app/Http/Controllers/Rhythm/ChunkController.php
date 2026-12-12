@@ -7,6 +7,8 @@ use App\Models\DayStructure;
 use App\Support\ChunkTimes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class ChunkController extends Controller
 {
@@ -39,7 +41,7 @@ class ChunkController extends Controller
             }
             $removedIds = $existing->keys()->diff($ids)->values();
             // Preserve tasks and their historical chunk label when removing a chunk.
-            $request->user()->tasks()->whereIn('chunk_id', $removedIds)->update(['chunk_id' => null]);
+            $this->unassignDeletedChunks($request, $removedIds);
             $rhythm->chunks()->whereIn('id', $removedIds)->delete();
 
             return response()->json([
@@ -75,6 +77,11 @@ class ChunkController extends Controller
 
         $chunk = DB::transaction(function () use ($rhythm, $data) {
             DayStructure::whereKey($rhythm->id)->lockForUpdate()->firstOrFail();
+            if ($rhythm->chunks()->count() >= 30) {
+                throw ValidationException::withMessages([
+                    'chunks' => 'A day rhythm can have at most 30 chunks.',
+                ]);
+            }
             ChunkTimes::validate([...$rhythm->chunks()->get()->toArray(), $data], '');
             return $rhythm->chunks()->create([
                 ...$data,
@@ -119,7 +126,11 @@ class ChunkController extends Controller
     {
         $rhythm = $this->ownedRhythm($request, $day_structure);
         $chunk = $rhythm->chunks()->findOrFail($chunk);
-        $chunk->delete();
+        DB::transaction(function () use ($request, $rhythm, $chunk) {
+            DayStructure::whereKey($rhythm->id)->lockForUpdate()->firstOrFail();
+            $this->unassignDeletedChunks($request, collect([$chunk->id]));
+            $chunk->delete();
+        });
 
         return response()->noContent();
     }
@@ -136,20 +147,24 @@ class ChunkController extends Controller
             'chunk_ids.*' => ['required', 'integer', 'distinct'],
         ]);
 
-        $chunks = $rhythm->chunks()
-            ->whereIn('id', $data['chunk_ids'])
-            ->get()
-            ->keyBy('id');
+        DB::transaction(function () use ($rhythm, $data) {
+            DayStructure::whereKey($rhythm->id)->lockForUpdate()->firstOrFail();
+            $chunks = $rhythm->chunks()->lockForUpdate()->get()->keyBy('id');
 
-        if ($chunks->count() !== count($data['chunk_ids'])) {
-            return response()->json([
-                'message' => 'Every chunk must belong to this day structure.',
-            ], 422);
-        }
+            if ($chunks->count() !== count($data['chunk_ids'])) {
+                throw ValidationException::withMessages([
+                    'chunk_ids' => 'Include every chunk in this day structure exactly once.',
+                ]);
+            }
 
-        DB::transaction(function () use ($chunks, $data) {
             foreach ($data['chunk_ids'] as $index => $chunkId) {
-                $chunks->get($chunkId)->update(['sort_order' => $index + 1]);
+                $chunk = $chunks->get((int) $chunkId);
+                if (! $chunk) {
+                    throw ValidationException::withMessages([
+                        'chunk_ids' => 'Every chunk must belong to this day structure.',
+                    ]);
+                }
+                $chunk->update(['sort_order' => $index + 1]);
             }
         });
 
@@ -164,7 +179,13 @@ class ChunkController extends Controller
     private function ownedRhythm(Request $request, string $dayStructureId): DayStructure
     {
         return $request->user()
-            ->day_structures()
+            ->dayStructures()
             ->findOrFail($dayStructureId);
+    }
+
+    private function unassignDeletedChunks(Request $request, Collection $chunkIds): void
+    {
+        $request->user()->tasks()->whereIn('chunk_id', $chunkIds)->update(['chunk_id' => null]);
+        $request->user()->habits()->whereIn('chunk_id', $chunkIds)->update(['chunk_id' => null]);
     }
 }

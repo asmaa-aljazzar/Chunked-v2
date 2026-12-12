@@ -13,7 +13,7 @@ class DayStructureController extends Controller
     public function active(Request $request)
     {
         $user = $request->user();
-        $rhythm = $user->day_structures()
+        $rhythm = $user->dayStructures()
             ->with(['chunks' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
             ->find($user->active_day_structure_id);
 
@@ -26,7 +26,7 @@ class DayStructureController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $structures = $user->day_structures()
+        $structures = $user->dayStructures()
             ->with(['chunks' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
             ->get();
         $active = $structures->firstWhere('id', $user->active_day_structure_id);
@@ -45,7 +45,7 @@ class DayStructureController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'chunks' => ['required', 'array', 'list', 'min:1'],
+            'chunks' => ['required', 'array', 'list', 'min:1', 'max:30'],
             // [*] means every item
             'chunks.*.name' => ['required', 'string', 'max:255'],
             'chunks.*.start_time' => ['nullable', 'date_format:H:i'],
@@ -59,7 +59,7 @@ class DayStructureController extends Controller
         // save the rhythm, save each chunk, then update the user’s active rhythm.
         //  Those writes should succeed together.
         $rhythm = DB::transaction(function () use ($user, $data) {
-            $rhythm = $user->day_structures()->create([
+            $rhythm = $user->dayStructures()->create([
                 'name' => $data['name'],
                 'type' => 'custom',
             ]);
@@ -90,7 +90,7 @@ class DayStructureController extends Controller
     public function activate(Request $request, string $day_structure)
     {
         $user = $request->user();
-        $rhythm = $user->day_structures()->findOrFail($day_structure);
+        $rhythm = $user->dayStructures()->findOrFail($day_structure);
 
         $user->active_day_structure_id = $rhythm->id;
         $user->save();
@@ -108,7 +108,7 @@ class DayStructureController extends Controller
     public function show(Request $request, string $day_structure)
     {
         $rhythm = $request->user()
-            ->day_structures() // signed-in user’s saved rhythms
+            ->dayStructures() // signed-in user’s saved rhythms
             ->with(['chunks' => fn($query) => $query->orderBy('sort_order')]) // include the related chunks.
             ->findOrFail($day_structure); // search for the one with this id
 
@@ -121,7 +121,7 @@ class DayStructureController extends Controller
     public function update(Request $request, string $day_structure)
     {
         $rhythm = $request->user()
-            ->day_structures()
+            ->dayStructures()
             ->findOrFail($day_structure);
 
         $data = $request->validate([
@@ -139,7 +139,7 @@ class DayStructureController extends Controller
     public function destroy(Request $request, string $day_structure)
     {
         $rhythm = $request->user()
-            ->day_structures()
+            ->dayStructures()
             ->findOrFail($day_structure);
 
         $rhythm->delete();
@@ -170,7 +170,7 @@ class DayStructureController extends Controller
         // Pass those variables into the transaction.
         // Create a copy owned by the user.
         $structure = DB::transaction(function () use ($user, $template, $data) {
-            $structure = $user->day_structures()->create([
+            $structure = $user->dayStructures()->create([
                 'type' => $data['template_key'],
                 'name' => $template['name'],
             ]);

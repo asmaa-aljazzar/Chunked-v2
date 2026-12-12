@@ -1,13 +1,13 @@
 .day-progress-complete {
   position: relative;
-  box-shadow: 0 0 8px 1px #40eab082, 0 0 17px 3px #40eab036;
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--primary) 51%, transparent), 0 0 17px 3px color-mix(in srgb, var(--primary) 21%, transparent);
 }
 
 .day-progress-complete::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 2px 1px #8bffd882;
+  box-shadow: inset 0 0 2px 1px color-mix(in srgb, var(--primary) 51%, transparent);
   content: '';
   pointer-events: none;
 }
@@ -36,8 +36,8 @@
 }
 
 @keyframes day-progress-outer-glow {
-  from { box-shadow: 0 0 5px 0 #40eab042, 0 0 10px 1px #40eab018; }
-  to { box-shadow: 0 0 11px 2px #40eab099, 0 0 20px 4px #40eab048; }
+  from { box-shadow: 0 0 5px 0 color-mix(in srgb, var(--primary) 26%, transparent), 0 0 10px 1px color-mix(in srgb, var(--primary) 9%, transparent); }
+  to { box-shadow: 0 0 11px 2px color-mix(in srgb, var(--primary) 60%, transparent), 0 0 20px 4px color-mix(in srgb, var(--primary) 28%, transparent); }
 }
 
 @keyframes day-progress-inner-glow {
