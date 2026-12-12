@@ -31,6 +31,7 @@ class ActivityStreakController extends Controller
         $completed = $habitDays->merge($taskDays)->unique()->all();
 
         return response()->json([
+            'today' => $date,
             'streak' => ActivityDays::streak($today, $completed),
             'completed_today' => in_array($date, $completed, true),
             'resets_at' => $today->addDay()->toIso8601String(),

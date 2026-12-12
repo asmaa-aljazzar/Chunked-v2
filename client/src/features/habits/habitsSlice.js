@@ -34,6 +34,18 @@ export const saveHabit = createAsyncThunk('habits/save', async ({ id, checkIn, .
   return checkIn ? pending?.id !== id : !pending
 } })
 
+export const deleteHabit = createAsyncThunk('habits/delete', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/api/habits/${id}`)
+    return id
+  } catch (error) {
+    return rejectWithValue(dayRequestError(error, 'Could not delete this habit. Try again.'))
+  }
+}, { condition: (id, { getState }) => {
+  const { pending, loadId, checkIns } = getState().habits
+  return !pending && !loadId && !checkIns[id]
+} })
+
 const initialState = { items: [], chunks: [], intention: null, hasGuidanceContext: false, month: null, week: null, today: null, timezone: null, loadId: null, requestedRange: null, pending: null, checkIns: {}, error: null }
 
 function clearWrite(state, { arg, requestId }) {
@@ -68,6 +80,10 @@ const habitsSlice = createSlice({
       state.chunks = payload.chunks
       state.intention = payload.intention
       state.hasGuidanceContext = Boolean(payload.has_guidance_context)
+      state.freezeAvailable = Boolean(payload.freeze_available)
+      state.freezeBalance = payload.freeze_balance
+      state.freezeLimit = payload.freeze_limit
+      state.freezeUsedToday = Boolean(payload.freeze_used_today)
       state.month = payload.month
       state.week = payload.week
       state.today = payload.today
@@ -101,6 +117,10 @@ const habitsSlice = createSlice({
     })
     .addCase(saveHabit.rejected, (state, { meta }) => {
       clearWrite(state, meta)
+    })
+    .addCase(deleteHabit.fulfilled, (state, { payload }) => {
+      state.items = state.items.filter((habit) => habit.id !== payload)
+      delete state.checkIns[payload]
     }),
 })
 

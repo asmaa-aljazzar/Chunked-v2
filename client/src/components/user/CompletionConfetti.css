@@ -19,7 +19,7 @@
 .habit-celebration-large .habit-celebration-paper {
   width: .5rem;
   height: .64rem;
-  background: linear-gradient(135deg, #fff4bd, var(--piece-color) 46%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--theme-surface) 82%, var(--theme-accent)), var(--piece-color) 46%);
 }
 .habit-celebration-paper:nth-child(3n) { width: .24rem; height: .4rem; }
 

@@ -15,9 +15,11 @@ export default function HabitProgressDialog({ habit, date, busy, onClose, onReco
     if (busy || amount === '') return
     setError(null)
     const nextAmount = Number(amount)
-    onRecord?.({ previous: recorded, amount: nextAmount, target })
     const result = await dispatch(saveHabit({ id: habit.id, checkIn: { date, amount: nextAmount } }))
-    if (saveHabit.fulfilled.match(result)) onClose()
+    if (saveHabit.fulfilled.match(result)) {
+      onRecord?.({ previous: recorded, amount: nextAmount, target })
+      onClose()
+    }
     else setError(result.payload?.message ?? 'Could not log progress. Try again.')
   }
 
@@ -30,7 +32,7 @@ export default function HabitProgressDialog({ habit, date, busy, onClose, onReco
       <label className="block text-xs font-semibold">Total {unit ?? 'repetitions'}
         <input type="number" min="0" max="999999" step="0.01" required autoFocus value={amount}
           onChange={(event) => setAmount(event.target.value)}
-          className="mt-1.5 min-h-10 w-full rounded-lg border border-soft bg-white px-3 text-sm" />
+          className="mt-1.5 min-h-10 w-full rounded-lg border border-soft bg-[var(--theme-surface)] px-3 text-sm" />
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={() => setAmount((value) => Math.min(999999, Math.round((Number(value) + 1) * 100) / 100))}
@@ -40,10 +42,10 @@ export default function HabitProgressDialog({ habit, date, busy, onClose, onReco
         {recorded > 0 && <button type="button" disabled={busy} onClick={() => setAmount(0)}
           className="min-h-8 rounded-lg border border-soft px-2 text-xs hover:bg-current/5">Clear</button>}
       </div>
-      {error && <p role="alert" className="text-xs text-[#a34f43]">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[var(--theme-danger)]">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" disabled={busy} onClick={onClose} className="min-h-9 rounded-lg px-2 text-xs text-muted">Cancel</button>
-        <button type="submit" disabled={busy || amount === ''} className="min-h-9 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-white disabled:opacity-50">Save progress</button>
+        <button type="submit" disabled={busy || amount === ''} className="min-h-9 rounded-lg bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--theme-on-primary)] disabled:opacity-50">Save progress</button>
       </div>
     </form>
   </Modal>

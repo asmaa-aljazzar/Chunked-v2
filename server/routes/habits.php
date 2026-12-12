@@ -13,4 +13,7 @@ Route::get('habits/energy', [HabitGuidanceController::class, 'showCheckIn']);
 Route::put('habits/energy', [HabitGuidanceController::class, 'saveCheckIn']);
 Route::post('habits/advice', [HabitGuidanceController::class, 'advise']);
 Route::patch('habits/{habit}', [HabitController::class, 'update'])->whereNumber('habit');
+Route::delete('habits/{habit}', [HabitController::class, 'destroy'])->whereNumber('habit');
 Route::put('habits/{habit}/check-in', [HabitController::class, 'checkIn'])->whereNumber('habit');
+Route::put('habits/{habit}/freeze', [HabitController::class, 'freeze'])->whereNumber('habit');
+Route::put('habits/freeze', [HabitController::class, 'freeze']);

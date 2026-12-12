@@ -23,7 +23,8 @@ const emojis = [
   ['🧹', 'Broom'], ['🧺', 'Basket'], ['🧴', 'Lotion bottle'], ['💜', 'Purple heart'],
 ]
 
-const tabStyle = 'min-h-9 rounded-lg px-3 text-xs font-semibold hover:bg-current/5 aria-pressed:bg-[#eaf0e8] aria-pressed:text-[var(--primary)]'
+const tabStyle = 'min-h-9 rounded-lg px-3 text-xs font-semibold hover:bg-current/5 aria-pressed:bg-[var(--theme-tint)] aria-pressed:text-[var(--primary)]'
+const animatedFilterStyle = 'min-h-8 rounded-full border border-soft px-3 text-xs text-muted hover:bg-current/5 aria-pressed:border-[var(--theme-control-border)] aria-pressed:bg-[var(--theme-tint)] aria-pressed:font-semibold aria-pressed:text-[var(--primary)]'
 
 export default function HabitSymbolPicker({ value, title, color, animated, onChoose, onBack }) {
   const [mode, setMode] = useState(() => {
@@ -31,8 +32,12 @@ export default function HabitSymbolPicker({ value, title, color, animated, onCho
     if (!icons.some(([key]) => key === value)) return 'emoji'
     return animated ? 'animated' : 'icons'
   })
+  const [animatedSource, setAnimatedSource] = useState(() => (
+    animated && icons.some(([key]) => key === value) ? 'theme' : 'emoji'
+  ))
   const previewMotion = mode === 'animated'
-  const choices = previewMotion ? [...icons, ...animatedEmoji] : mode === 'emoji' ? emojis : icons
+  const showAnimatedEmoji = previewMotion && animatedSource === 'emoji'
+  const choices = showAnimatedEmoji ? animatedEmoji : mode === 'emoji' ? emojis : icons
   const activeTab = useRef(null)
   useEffect(() => { activeTab.current?.focus() }, [])
 
@@ -46,8 +51,14 @@ export default function HabitSymbolPicker({ value, title, color, animated, onCho
       </div>
       <button type="button" onClick={() => onChoose('', true)} className="min-h-9 rounded-lg border border-soft px-3 text-xs font-semibold hover:bg-current/5">Choose automatically</button>
     </div>
+    {previewMotion && <div className="flex flex-wrap items-center gap-2 border-t border-soft pt-3" role="group" aria-label="Animated symbol type">
+      {[['emoji', 'Animated emoji'], ['theme', 'Theme icons']].map(([key, label]) => <button type="button"
+        key={key} aria-pressed={animatedSource === key} onClick={() => setAnimatedSource(key)} className={animatedFilterStyle}>
+        {label}
+      </button>)}
+    </div>}
     <div className={`grid gap-1.5 ${previewMotion ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-5 sm:grid-cols-8'}`}
-      role="group" aria-label={mode === 'emoji' ? 'Emoji choices' : previewMotion ? 'Animated icon choices' : 'Icon choices'}>
+      role="group" aria-label={showAnimatedEmoji ? 'Animated emoji choices' : previewMotion ? 'Animated theme icon choices' : mode === 'emoji' ? 'Emoji choices' : 'Icon choices'}>
       {choices.map(([symbol, label], index) => <button key={symbol} type="button"
         aria-label={label} title={label} aria-pressed={value === symbol && (mode === 'emoji' || animated === previewMotion)}
         onClick={() => onChoose(symbol, previewMotion)}
@@ -59,7 +70,7 @@ export default function HabitSymbolPicker({ value, title, color, animated, onCho
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" onClick={onBack} className="min-h-9 rounded-lg px-2 text-xs text-muted hover:bg-current/5">Back to habit</button>
-      {previewMotion && <p className="m-0 text-[10px] text-muted">Animated emoji by{' '}
+      {showAnimatedEmoji && <p className="m-0 text-[10px] text-muted">Animated emoji by{' '}
         <a href="https://googlefonts.github.io/noto-emoji-animation/" target="_blank" rel="noreferrer" className="underline">Google Noto Emoji</a>{' · '}
         <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>
       </p>}
