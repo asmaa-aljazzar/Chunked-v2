@@ -1,0 +1,332 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { toast } from 'sonner'
+import Modal from '../../../components/ui/Modal'
+import CollapsedSidebarStreak from '../../../components/user/CollapsedSidebarStreak'
+import SproutMascot from '../../../components/user/SproutMascot'
+import Select from '../../../components/ui/Select'
+import Icon from '../../../components/ui/Icon'
+import Pagination from '../../../components/ui/Pagination'
+import usePagination from '../../../hooks/usePagination'
+import { longDate } from '../dayData'
+import { suggestPlacement } from '../suggestPlacement'
+
+const buttonBase = 'min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-50'
+const button = `${buttonBase} border-[var(--theme-control-border)] bg-[var(--theme-tint)] text-[var(--theme-ink)] hover:bg-[var(--theme-tint-strong)]`
+const primaryButton = `${buttonBase} border-[var(--primary)] bg-[var(--primary)] text-[var(--theme-on-primary)] hover:bg-[var(--theme-ink)]`
+const card = 'border border-[var(--primary)] bg-[var(--theme-tint)]'
+const rowButton = 'flex w-full items-center rounded-lg px-2 py-2 text-left text-sm hover:bg-current/5 disabled:opacity-50'
+const shortDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+function dateLabel(date) {
+  return date ? `${longDate(date)}, ${date.slice(0, 4)}` : 'Unscheduled'
+}
+
+function SeeDayLink({ date, asPage, busy }) {
+  if (!date) return null
+  const className = 'inline-flex min-h-8 items-center rounded-lg px-2 text-xs font-semibold text-[var(--primary)] no-underline hover:bg-current/5'
+  return busy ? <span className={`${className} opacity-50`}>See day</span> : <Link
+    to={`/day?date=${date}&from=${asPage ? 'all-overdue' : 'overdue'}`}
+    aria-label={`See day, ${dateLabel(date)}`} className={className}>See day</Link>
+}
+
+function ReviewDates({ groups, onOpen, busy, overdueReview, asPage }) {
+  const { items, controls } = usePagination(groups, 6)
+  const visible = overdueReview ? (asPage ? groups : groups.slice(0, 4)) : items
+  return <>
+    <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+      {visible.map(([date, group]) => <li key={date ?? 'unscheduled'} className={`${card} flex min-w-0 flex-col rounded-lg`}>
+        <button type="button" disabled={busy} onClick={() => onOpen(date)} className={`${rowButton} flex-1 justify-between gap-2 p-3`}>
+          <span className="min-w-0">
+            <span className="block font-medium">{dateLabel(date)}</span>
+            <span className="mt-1 block text-xs text-muted">{group.length} {group.length === 1 ? 'task' : 'tasks'}</span>
+          </span>
+          <Icon name="right" className="shrink-0 text-muted" size={14} />
+        </button>
+        {overdueReview && date && <div className="mx-2 mb-1 border-t border-current/10"><SeeDayLink date={date} asPage={asPage} busy={busy} /></div>}
+      </li>)}
+    </ul>
+    {!overdueReview && <Pagination {...controls} label="Review dates" />}
+  </>
+}
+
+function ReviewList({ tasks, selecting, selectedIds, onSelect, onOpen, busy }) {
+  const { items, controls } = usePagination(tasks, 6)
+  return <>
+    <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+      {items.map((task) => {
+        const summary = <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]" title={task.title}>{task.title}</span>
+          <span className="mt-1 block truncate text-xs text-muted" title={task.chunkName ?? undefined}>{task.chunkName ?? 'Unassigned'}</span>
+          {task.description && <span className="mt-2 line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]">{task.description}</span>}
+        </span>
+        return <li key={task.id} className={`${card} min-w-0 rounded-lg ${selectedIds.includes(task.id) ? 'ring-1 ring-[var(--primary)]' : ''}`}>
+          {selecting ? <label className="flex h-full min-w-0 cursor-pointer items-start gap-2 p-3 text-sm hover:bg-current/5">
+            <input type="checkbox" className="mt-1 shrink-0 accent-current" checked={selectedIds.includes(task.id)} disabled={busy} onChange={(event) => onSelect(task.id, event.target.checked)} aria-label={task.title} />
+            {summary}
+          </label> : <button type="button" className={`${rowButton} h-full items-start gap-2 p-3`} onClick={() => onOpen(task.id)} disabled={busy}>
+            {summary}
+            <Icon name="right" className="mt-0.5 shrink-0 text-muted" size={14} />
+          </button>}
+        </li>
+      })}
+    </ul>
+    {!tasks.length && <p className="mt-4 text-sm text-muted">No tasks to review.</p>}
+    <Pagination {...controls} label="Review tasks" />
+  </>
+}
+
+function PlacementPreview({ proposals, chunks, saving, onEdit, onReject }) {
+  const { items, controls } = usePagination(proposals, 5)
+  if (!proposals.length) return <p className="mt-4 text-sm text-muted">No suggestions to apply.</p>
+
+  return <>
+    <ul className="mt-3 divide-y divide-current/10">
+      {items.map(({ task, chunkId }) => <li key={task.id} className="grid min-w-0 gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto] sm:items-center">
+        <span title={task.title} className="line-clamp-2 min-w-0 text-sm [overflow-wrap:anywhere]">{task.title}</span>
+        <Select aria-label={`Destination for ${task.title}`} value={chunkId ?? ''} disabled={saving} onChange={(event) => {
+          onEdit(task.id, event.target.value ? Number(event.target.value) : null)
+        }}>
+          <option value="">Today, unassigned</option>
+          {chunks.map((chunk) => <option key={chunk.id} value={chunk.id}>{chunk.name}</option>)}
+        </Select>
+        <button type="button" className={`justify-self-start ${button}`} aria-label={`Reject suggestion for ${task.title}`} disabled={saving} onClick={() => onReject(task.id)}>Reject</button>
+      </li>)}
+    </ul>
+    <Pagination {...controls} label="Placement suggestions" />
+  </>
+}
+
+function ReviewActions({ currentChunk, disabled, onApply, overdueReview }) {
+  const actions = [
+    ...(overdueReview ? [['done', 'Mark as done']] : []),
+    ['today', 'Move to today'],
+    ...(currentChunk ? [['current', `Move to ${currentChunk.name} (current)`]] : []),
+    ['unschedule', 'Unschedule'],
+    ['pin', 'Pin until finished'],
+    ['delete', 'Delete'],
+  ]
+  return <div className="mt-4 grid gap-2">
+    {actions.map(([action, label]) => <button key={action} type="button" className={`${rowButton} border [overflow-wrap:anywhere] ${action === 'delete' ? 'border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] text-[var(--theme-danger)]' : 'border-[var(--theme-control-border)] bg-[var(--theme-tint)] text-[var(--theme-ink)]'}`} disabled={disabled} onClick={() => onApply(action)}>{label}</button>)}
+  </div>
+}
+
+export default function DayTaskReviewDialog({
+  title, tasks, chunks, currentChunk, today, onClose, onApply, saving, error, placementProvider = suggestPlacement,
+  overdueReview = false, asPage = false, initialDate, onDateChange,
+}) {
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState([])
+  const [dialogDate, setDialogDate] = useState(initialDate)
+  const openDate = onDateChange ? initialDate : dialogDate
+  const setOpenDate = onDateChange ?? setDialogDate
+  const [taskId, setTaskId] = useState(null)
+  const [showBulkActions, setShowBulkActions] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [destinationChunk, setDestinationChunk] = useState(null)
+  const [proposals, setProposals] = useState(null)
+  const [suggestionStatus, setSuggestionStatus] = useState('idle')
+  const [suggestionError, setSuggestionError] = useState('')
+  const viewRef = useRef(null)
+  const previousHeading = useRef(null)
+  const selected = tasks.filter((task) => selectedIds.includes(task.id))
+  const chunkNames = new Map(chunks.map(({ id, name }) => [id, name]))
+  const reviewTasks = tasks.map((task) => ({ ...task, chunkName: task.chunkName ?? chunkNames.get(task.chunkId) }))
+  const available = new Map(reviewTasks.map((task) => [task.id, task]))
+  const activeTask = available.get(taskId)
+  const preview = proposals?.filter(({ id }) => available.has(id)).map(({ id, chunkId }) => ({ task: available.get(id), chunkId }))
+  const groups = new Map()
+  for (const task of reviewTasks) {
+    if (!groups.has(task.plannedDate)) groups.set(task.plannedDate, [])
+    groups.get(task.plannedDate).push(task)
+  }
+  const dates = [...groups].sort(([a], [b]) => (b ?? '').localeCompare(a ?? ''))
+  const showingDate = openDate !== undefined
+  const visibleTasks = showingDate ? groups.get(openDate) ?? [] : reviewTasks
+  const busy = saving || suggestionStatus === 'loading'
+  const actionTasks = activeTask ? [activeTask] : showBulkActions && selected.length ? selected : null
+  const choosingDestination = actionTasks && destinationChunk !== null
+  const heading = preview ? 'Placement preview' : choosingDestination ? 'Move to today' : actionTasks ? (activeTask ? 'Task actions' : `Actions for ${selected.length} selected`) : showingDate ? 'Tasks' : title
+  const actionDate = activeTask?.plannedDate ?? (showingDate && actionTasks?.every((task) => task.plannedDate === openDate) ? openDate : null)
+  const dateAside = showingDate && !preview && !actionTasks && (
+    openDate ? <time dateTime={openDate} className="ml-auto text-right text-xs text-muted">{shortDate.format(new Date(`${openDate}T12:00:00`))}</time>
+      : <span className="ml-auto text-right text-xs text-muted">Unscheduled</span>
+  )
+
+  useEffect(() => {
+    if (previousHeading.current !== null && previousHeading.current !== heading) {
+      viewRef.current?.querySelector('button:not(:disabled), input:not(:disabled), select:not(:disabled)')?.focus()
+    }
+    previousHeading.current = heading
+  }, [heading])
+
+  async function applyAction(action, confirmed = false) {
+    if (action === 'today' && !confirmed) {
+      setDestinationChunk('')
+      return
+    }
+    if (action === 'delete' && !confirmed) {
+      setConfirmingDelete(true)
+      return
+    }
+    const saved = await onApply(actionTasks.map(({ id }) => {
+      switch (action) {
+        case 'done': return { id, markDone: true }
+        case 'delete': return { id, delete: true }
+        case 'unschedule': return { id, plannedDate: null, chunkId: null, pinned: false }
+        case 'pin': return { id, plannedDate: today, pinned: true, chunkId: currentChunk?.id ?? null }
+        case 'current': return { id, plannedDate: today, chunkId: currentChunk.id }
+        default: return { id, plannedDate: today, chunkId: chunks.find((chunk) => String(chunk.id) === destinationChunk)?.id ?? null }
+      }
+    }))
+    if (saved) {
+      if (action === 'done') toast.success(actionTasks.length === 1 ? 'Task marked as done.' : `${actionTasks.length} tasks marked as done.`)
+      setTaskId(null)
+      setShowBulkActions(false)
+      setSelectedIds([])
+      setConfirmingDelete(false)
+      setDestinationChunk(null)
+    }
+  }
+
+  async function getSuggestions(candidates) {
+    setSuggestionStatus('loading')
+    setSuggestionError('')
+    try {
+      const suggested = await placementProvider(candidates, chunks, today)
+      const allowedIds = new Set(candidates.map(({ id }) => id))
+      const byId = new Map()
+      for (const { id, chunkId } of suggested) {
+        if (allowedIds.has(id) && (chunkId === null || chunks.some((chunk) => chunk.id === chunkId))) {
+          byId.set(id, { id, chunkId })
+        }
+      }
+      setProposals([...byId.values()])
+      setSuggestionStatus('idle')
+    } catch (error) {
+      setSuggestionError(error.response?.data?.message ?? 'Could not load AI placement suggestions. Try again.')
+      setSuggestionStatus('failed')
+    }
+  }
+
+  async function confirmSuggestions() {
+    const saved = await onApply(preview.map(({ task, chunkId }) => ({ id: task.id, plannedDate: today, chunkId })))
+    if (saved) {
+      setProposals(null)
+      setSelectedIds([])
+    }
+  }
+
+  const suggestButton = <button type="button" className={primaryButton}
+    disabled={busy || (!actionTasks && selecting && !selected.length)}
+    onClick={() => getSuggestions(actionTasks ?? (selected.length ? selected : visibleTasks))}>
+    {suggestionStatus === 'failed' ? 'Retry suggestions' : 'Suggest placement'}
+  </button>
+  const suggestionFeedback = <>
+    {suggestionStatus === 'loading' && <p role="status" className="mt-3 text-sm">Getting AI placement suggestions…</p>}
+    {suggestionStatus === 'failed' && <p role="alert" className="mt-3 text-sm">{suggestionError}</p>}
+  </>
+
+  const content = (
+    <div ref={viewRef}>
+      {error && <p role="alert" className="mt-3 text-sm">{error.message}</p>}
+      {saving && <p role="status" className="mt-3 text-sm text-muted">Saving…</p>}
+      {preview ? <>
+        <PlacementPreview proposals={preview} chunks={chunks} saving={saving}
+          onEdit={(id, chunkId) => setProposals((items) => items.map((item) => item.id === id ? { id, chunkId } : item))}
+          onReject={(id) => setProposals((items) => items.filter((item) => item.id !== id))} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-soft pt-3">
+          <button type="button" className={button} disabled={saving} onClick={() => setProposals(null)}>Discard preview</button>
+          <button type="button" className={primaryButton} disabled={saving || !preview.length} onClick={confirmSuggestions}>Confirm and apply</button>
+        </div>
+      </> : choosingDestination ? <>
+        <label className="mt-4 block text-xs font-semibold">
+          Today's chunk
+          <Select className="mt-2" value={destinationChunk} disabled={saving} onChange={(event) => setDestinationChunk(event.target.value)}>
+            <option value="">Unassigned</option>
+            {chunks.map((chunk) => <option key={chunk.id} value={String(chunk.id)}>{chunk.name}{chunk.id === currentChunk?.id ? ' (current)' : ''}</option>)}
+          </Select>
+        </label>
+        <div className="mt-4 flex flex-wrap justify-between gap-2">
+          <button type="button" className={button} disabled={saving} onClick={() => setDestinationChunk(null)}>Back to actions</button>
+          <button type="button" className={primaryButton} disabled={saving} onClick={() => applyAction('today', true)}>
+            {actionTasks.length === 1 ? 'Move task' : `Move ${actionTasks.length} tasks`}
+          </button>
+        </div>
+      </> : actionTasks ? <>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {suggestButton}
+          {overdueReview && <SeeDayLink date={actionDate} asPage={asPage} busy={busy} />}
+        </div>
+        {suggestionFeedback}
+        {confirmingDelete && <div role="alertdialog" aria-label="Confirm task deletion" className="mt-3 rounded-xl border border-[var(--theme-danger-border)] bg-[var(--theme-danger-tint)] p-4">
+          <p className="m-0 text-sm text-[var(--theme-danger)]">Delete {actionTasks.length === 1 ? 'this task' : `these ${actionTasks.length} tasks`}? This cannot be undone.</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <button type="button" className={button} disabled={busy} onClick={() => setConfirmingDelete(false)}>Cancel</button>
+            <button type="button" className={`${buttonBase} border-[var(--theme-danger)] bg-[var(--theme-danger)] text-[var(--theme-surface)]`} disabled={busy} onClick={() => applyAction('delete', true)}>Delete</button>
+          </div>
+        </div>}
+        {activeTask && <div className="mt-3 rounded-lg bg-current/5 p-3">
+          <h3 className="whitespace-pre-wrap text-sm font-semibold [overflow-wrap:anywhere]">{activeTask.title}</h3>
+          <p className="mt-1 text-xs text-muted">{activeTask.chunkName ?? 'Unassigned'}</p>
+          {activeTask.description && <p className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{activeTask.description}</p>}
+        </div>}
+        <ReviewActions currentChunk={currentChunk} disabled={busy} onApply={applyAction} overdueReview={overdueReview} />
+        <button type="button" className={`mt-4 ${button}`} disabled={busy} onClick={() => {
+          setTaskId(null)
+          setShowBulkActions(false)
+          setSuggestionStatus('idle')
+        }}>Back to tasks</button>
+      </> : <>
+        {visibleTasks.length > 0 && <>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-b border-soft pb-3">
+            {overdueReview && showingDate && <SeeDayLink date={openDate} asPage={asPage} busy={busy} />}
+            {selecting ? <>
+              <label className="flex items-center gap-2 px-1 text-xs">
+                <input className="accent-current" type="checkbox" checked={visibleTasks.every(({ id }) => selectedIds.includes(id))} disabled={busy} onChange={(event) => {
+                  const visibleIds = new Set(visibleTasks.map(({ id }) => id))
+                  const checked = event.target.checked
+                  setSelectedIds((ids) => checked ? [...new Set([...ids, ...visibleIds])] : ids.filter((id) => !visibleIds.has(id)))
+                }} />
+                {showingDate ? 'Select this date' : 'Select all'}
+              </label>
+              <button type="button" className={button} disabled={busy || !selected.length} onClick={() => setShowBulkActions(true)}>Actions{selected.length > 0 ? ` (${selected.length})` : ''}</button>
+              <button type="button" className={button} disabled={busy} onClick={() => { setSelecting(false); setSelectedIds([]) }}>Cancel selection</button>
+            </> : <button type="button" className={button} disabled={busy} onClick={() => setSelecting(true)}>Select tasks</button>}
+            {suggestButton}
+          </div>
+          {suggestionFeedback}
+        </>}
+        {showingDate ? <ReviewList key={openDate ?? 'unscheduled'} tasks={visibleTasks} selecting={selecting} selectedIds={selectedIds} busy={busy} onOpen={setTaskId}
+          onSelect={(id, checked) => setSelectedIds((ids) => checked ? [...ids, id] : ids.filter((item) => item !== id))} />
+          : dates.length ? <ReviewDates groups={dates} busy={busy} onOpen={setOpenDate} overdueReview={overdueReview} asPage={asPage} />
+            : <p className="mt-4 text-sm text-muted">No tasks to review.</p>}
+        {overdueReview && showingDate && !visibleTasks.length && <div className="mt-3"><SeeDayLink date={openDate} asPage={asPage} busy={busy} /></div>}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {(showingDate || !asPage) && <button type="button" className={button}
+            onClick={showingDate ? () => setOpenDate(undefined) : onClose} disabled={busy}>{showingDate ? 'Back to dates' : 'Close'}</button>}
+          {overdueReview && !asPage && !showingDate && dates.length > 4 && (busy
+            ? <span className={`${primaryButton} opacity-50`}>View all</span>
+            : <Link className={`${primaryButton} inline-flex items-center no-underline`} to="/day/overdue">View all</Link>)}
+        </div>
+      </>}
+    </div>
+  )
+
+  if (asPage) return <section className="rounded-2xl border border-soft bg-[var(--theme-surface)] p-4 sm:p-6">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="m-0 text-xl font-semibold">{heading}</h1>
+        <CollapsedSidebarStreak />
+        <SproutMascot />
+      </div>
+      {dateAside}
+    </div>
+    {content}
+  </section>
+
+  return <Modal title={heading} titleAside={dateAside} titleClassName="text-xl font-semibold"
+    onClose={() => { if (!saving) onClose() }} className="max-w-xl">
+    {content}
+  </Modal>
+}

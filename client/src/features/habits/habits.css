@@ -1,0 +1,127 @@
+.habit-symbol {
+  background: color-mix(in srgb, var(--habit-color, var(--primary)) 14%, var(--theme-surface));
+  color: var(--habit-ink, var(--primary));
+}
+
+.habit-day-name { color: var(--habit-ink); }
+
+.habit-grid {
+  border-collapse: separate;
+  border-spacing: 0 .3rem;
+}
+
+.habit-grid :is(th, td) {
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+
+.habit-grid .habit-grid-label {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--theme-surface);
+  min-width: 9rem;
+  max-width: 11rem;
+  padding-inline: .25rem .75rem;
+}
+
+.habit-cell {
+  display: inline-grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 1px solid transparent;
+  border-radius: .43rem;
+  background: var(--theme-tint);
+  color: var(--habit-ink);
+  font-size: .65rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.habit-cell[data-state='off'] { background: var(--theme-background); }
+.habit-cell[data-state='future'] { background: var(--theme-tint-strong); }
+.habit-cell[data-state='frozen'], .habit-cell-action--frozen {
+  background: var(--theme-tint);
+  color: var(--theme-ink);
+  box-shadow: inset 0 0 0 1px var(--theme-control-border);
+}
+.habit-cell[data-state='partial'], .habit-cell-action--partial, .habit-goal-met { background: color-mix(in srgb, var(--habit-color) 20%, var(--theme-surface)); color: var(--habit-ink); }
+.habit-cell[data-state='done'], .habit-cell-action--done { background: var(--habit-color); color: var(--habit-on-color); }
+.habit-cell-action { border-color: var(--habit-ink); }
+.habit-cell[data-state='gold'], .habit-cell-action--gold, .habit-day-gold {
+  background:
+    linear-gradient(112deg, transparent 39%, #ffe58a80 46%, #fffbe6 50%, #ffe78b90 54%, transparent 61%) 100% 0 / 280% 100% no-repeat,
+    linear-gradient(155deg, #fff19a 0%, #f9cc36 24%, #a96806 50%, #ffdc50 69%, #f5b916 82%, #b67205 100%);
+  color: #302000;
+  border-color: #e5aa19;
+  box-shadow: inset 0 1px 1px #fff6c1, inset 0 -1px 1px #a46400, 0 0 8px 1px #ffcc4485;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .habit-cell[data-state='gold'], .habit-cell-action--gold, .habit-day-gold {
+    animation: habit-gold-shine 3.4s ease-out infinite;
+  }
+}
+@keyframes habit-gold-shine {
+  0% { background-position: 100% 0, 0 0; }
+  30%, 100% { background-position: 0 0, 0 0; }
+}
+.habit-cell[data-today] { border-color: var(--habit-ink); }
+button.habit-cell:hover:not(:disabled) { outline: 1px solid var(--habit-ink); outline-offset: 1px; }
+.habit-cell-over { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.habit-grid-day { position: relative; }
+.habit-grid-log-more {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  width: .85rem;
+  height: .85rem;
+  place-items: center;
+  border: 1px solid var(--habit-ink);
+  border-radius: 50%;
+  background: var(--theme-surface);
+  color: var(--habit-ink);
+}
+@media (hover: hover) {
+  .habit-grid-log-more { opacity: 0; }
+  .habit-grid-day:is(:hover, :focus-within) .habit-grid-log-more { opacity: 1; }
+}
+
+@media (max-width: 639px) {
+  .habit-grid .habit-grid-label { min-width: 7.5rem; max-width: 8rem; }
+}
+
+.habit-symbol-animated > * {
+  animation: var(--habit-motion, habit-icon-sway) 3.2s ease-in-out var(--habit-motion-delay, 0s) infinite;
+}
+
+.habit-symbol[data-icon='water'],
+.habit-symbol[data-icon='sleep'],
+.habit-symbol[data-icon='mindful'] { --habit-motion: habit-icon-float; }
+
+.habit-symbol[data-icon='fitness'],
+.habit-symbol[data-icon='focus'],
+.habit-symbol[data-icon='sun'] { --habit-motion: habit-icon-pulse; }
+
+@keyframes habit-icon-sway {
+  0%, 72%, 100% { transform: translateY(0) rotate(0deg); }
+  81% { transform: translateY(-2px) rotate(-8deg); }
+  90% { transform: translateY(-1px) rotate(7deg); }
+}
+
+@keyframes habit-icon-float {
+  0%, 58%, 100% { transform: translateY(0); }
+  75% { transform: translateY(-4px); }
+  90% { transform: translateY(1px); }
+}
+
+@keyframes habit-icon-pulse {
+  0%, 60%, 100% { transform: scale(1); }
+  72% { transform: scale(1.18); }
+  84% { transform: scale(.94); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .habit-symbol-animated > * { animation: none; }
+}

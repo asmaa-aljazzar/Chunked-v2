@@ -1,0 +1,58 @@
+import Icon from '../../../components/ui/Icon'
+import usePagination from '../../../hooks/usePagination'
+import Pagination from '../../../components/ui/Pagination'
+import Skeleton from '../../../components/ui/Skeleton'
+import { timeRange } from '../dayData'
+
+const row = 'flex h-8 w-full shrink-0 items-center gap-2 rounded-lg border px-2 text-left'
+const rowState = (focused) => focused ? 'border-[var(--theme-control-border)] bg-[var(--theme-tint)]' : 'border-transparent hover:bg-[var(--theme-background)]'
+
+function CompletionCount({ tasks, loading }) {
+  if (loading) return null
+  const completed = tasks.filter((task) => task.completed ?? Boolean(task.completedAt)).length
+  return <span className="mono shrink-0 text-[10px] tabular-nums text-muted">
+    <span aria-hidden="true">{completed}/{tasks.length}</span>
+    <span className="sr-only">{completed} of {tasks.length} completed</span>
+  </span>
+}
+
+export default function DayChunkSelector({ rhythmName, chunks, tasks, focusChunkId, currentChunkId, onSelect, onEdit, loading = false, initialized = true, showingUnassigned, onSelectUnassigned, showingAll, onSelectAll }) {
+  const { items: visibleChunks, controls } = usePagination(chunks, 5)
+  return <section aria-busy={!initialized} className="min-w-0 rounded-xl border border-soft bg-[var(--theme-surface)] p-4 sm:p-5">
+    <header className="flex h-[6rem] items-center justify-between gap-3 border-b border-soft pb-3 sm:h-[4rem]">
+      <div className="min-w-0"><h3 className="m-0 text-base font-semibold">Day chunks</h3><p className="mb-0 mt-1 min-h-4 truncate text-[11px] text-muted">{initialized && `${rhythmName ? `${rhythmName} · ` : ''}${chunks.length} ${chunks.length === 1 ? 'chunk' : 'chunks'}`}</p></div>
+      <button type="button" onClick={onEdit} disabled={!onEdit} aria-label="Manage day rhythms" title="Manage day rhythms" className="rounded-lg p-1.5 text-[var(--primary)] hover:bg-[var(--theme-tint)] disabled:opacity-40"><Icon name="sliders" size={15} /></button>
+    </header>
+    <div className="flex h-72 flex-col" aria-label="Day chunks">
+      <div className="flex min-h-0 flex-1 flex-col gap-1">
+      {!initialized && [0, 1, 2].map((item) => <div key={item} aria-hidden="true" className={`${row} border-transparent`}>
+        <Skeleton className="size-2 shrink-0 rounded-full" />
+        <Skeleton className="h-3 w-24" />
+      </div>)}
+      {initialized && visibleChunks.map((chunk) => {
+        const focused = String(chunk.id) === String(focusChunkId)
+        const chunkTasks = tasks.filter((task) => String(task.chunkId) === String(chunk.id))
+        return <button type="button" key={chunk.id} title={chunk.name} onClick={() => onSelect(chunk.id)} className={`${row} ${rowState(focused)}`} aria-pressed={focused}>
+          <span className={`size-2 shrink-0 rounded-full ${focused ? 'bg-[var(--primary)]' : 'bg-[var(--theme-control-border)]'}`} />
+          <span className="min-w-0 flex-1"><span className={`block truncate text-xs leading-4 text-[var(--theme-text)] ${focused ? 'font-semibold' : 'font-medium'}`}>{chunk.name}</span>{chunk.startTime && chunk.endTime && <span className="block truncate text-[10px] leading-3 text-muted">{timeRange(chunk)}</span>}</span>
+          {chunk.id === currentChunkId && <span className="shrink-0 rounded-full border border-soft px-1.5 py-0.5 text-[10px]">Current</span>}
+          <CompletionCount tasks={chunkTasks} loading={loading} />
+        </button>
+      })}
+      {initialized && chunks.length === 0 && <p className="self-center px-2 text-xs text-muted">No chunks in this rhythm.</p>}
+      </div>
+      {initialized && <button type="button" onClick={onSelectUnassigned}
+        className={`${row} border-[color-mix(in_srgb,var(--primary)_24%,transparent)] bg-[color-mix(in_srgb,var(--primary)_9%,transparent)] hover:bg-[color-mix(in_srgb,var(--primary)_15%,transparent)] aria-pressed:border-[var(--primary)] aria-pressed:bg-[color-mix(in_srgb,var(--primary)_18%,transparent)]`}
+        aria-pressed={showingUnassigned}>
+        <Icon name="right" size={12} strokeWidth={3} className="shrink-0 text-[var(--primary)]" />
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold">Unassigned</span>
+        <CompletionCount tasks={tasks.filter((task) => task.chunkId === null)} loading={loading} />
+      </button>}
+      {initialized && <button type="button" onClick={onSelectAll} aria-pressed={showingAll} className={`mt-1 ${row} ${rowState(showingAll)}`}>
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold">All tasks</span>
+        <CompletionCount tasks={tasks} loading={loading} />
+      </button>}
+      <div className="flow-root h-10 shrink-0">{initialized && <Pagination {...controls} label="Day chunks" highlightNext compact />}</div>
+    </div>
+  </section>
+}

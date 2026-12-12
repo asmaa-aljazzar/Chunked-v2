@@ -1,0 +1,93 @@
+import { lazy, Suspense, useEffect } from 'react'
+import { useDispatch } from 'react-redux'
+import { Route, Routes, Link } from 'react-router'
+import RequireAdmin from './components/admin/RequireAdmin'
+import SessionStatus from './components/auth/SessionStatus'
+import { fetchCurrentUser } from './features/auth/authSlice'
+
+import './App.css'
+
+const AdminLayout = lazy(() => import('./layouts/admin/AdminLayout'))
+const Overview = lazy(() => import('./pages/admin/Overview'))
+const Users = lazy(() => import('./pages/admin/Users'))
+const AuthPage = lazy(() => import('./pages/auth/AuthPage'))
+const ResendVerification = lazy(() => import('./pages/auth/ResendVerification'))
+const Plans = lazy(() => import('./pages/admin/Plans'))
+const Themes = lazy(() => import('./pages/admin/Themes'))
+const UserLayout = lazy(() => import('./layouts/user/UserLayout'))
+const Dashboard = lazy(() => import('./pages/user/Dashboard'))
+const Day = lazy(() => import('./pages/user/Day'))
+const OverdueTasks = lazy(() => import('./features/day/OverdueTasks'))
+const Settings = lazy(() => import('./pages/user/Settings'))
+const Goals = lazy(() => import('./pages/user/Goals'))
+const GoalsIndex = lazy(() => import('./pages/user/GoalsIndex'))
+const GoalHistory = lazy(() => import('./features/goals/GoalHistory'))
+const Habits = lazy(() => import('./pages/user/Habits'))
+const Reflections = lazy(() => import('./pages/user/Reflections'))
+export default function App() {
+  const dispatch = useDispatch()
+
+  useEffect(() => {
+    // Check Laravel's session once when the root app mounts.
+    dispatch(fetchCurrentUser())
+  }, [dispatch])
+
+  return (
+    <Suspense fallback={<SessionStatus />}>
+    <Routes>
+      <Route path="/" element={<AuthPage />} />
+      <Route path="/login" element={<AuthPage />} />
+      <Route path="/register" element={<AuthPage />} />
+      <Route
+        path="/check-inbox"
+        element={
+          <main>
+            <h1>Check your inbox</h1>
+            <p>Open the link we sent you to verify your email.</p>
+            <p><Link to="/resend-verification">Request a new verification link</Link></p>
+            <Link to="/login">Go to sign in</Link>
+          </main>
+        }
+      />
+      <Route
+        path="/verification-link-invalid"
+        element={
+          <main>
+            <h1>This verification link is invalid or has expired.</h1>
+            <p><Link to="/resend-verification">Request a new verification link</Link></p>
+            <Link to="/login">Go to sign in</Link>
+          </main>
+        }
+      />
+      <Route path="/resend-verification" element={<ResendVerification />} />
+      <Route element={<UserLayout />}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/day" element={<Day />} />
+        <Route path="/day/overdue" element={<OverdueTasks />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/habits" element={<Habits />} />
+        <Route path="/reflections" element={<Reflections />} />
+        <Route path="/goals" element={<Goals />}>
+          <Route index element={<GoalsIndex />} />
+          <Route path="completed" element={<GoalHistory key="completed" kind="completed" />} />
+          <Route path="archived" element={<GoalHistory key="archived" kind="archived" />} />
+        </Route>
+      </Route>
+
+      <Route
+        path="/admin"
+        element={
+          <RequireAdmin>
+            <AdminLayout />
+          </RequireAdmin>
+        }
+      >
+        <Route index element={<Overview />} />
+        <Route path="users" element={<Users />} />
+        <Route path="plans" element={<Plans />} />
+        <Route path="themes" element={<Themes />} />
+      </Route>
+    </Routes>
+    </Suspense>
+  )
+}
